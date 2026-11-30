@@ -1,0 +1,10 @@
+.build/
+build/
+.DS_Store
+tools/crop-*.png
+tools/swift-preview.png
+tools/preview-squash.png
+*.zip
+*.dmg
+SHA256SUMS.txt
+.zcode/

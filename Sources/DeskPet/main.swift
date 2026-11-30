@@ -1,0 +1,39 @@
+import AppKit
+
+let arguments = CommandLine.arguments
+
+func argument(after flag: String) -> String? {
+    guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else {
+        return nil
+    }
+    return arguments[index + 1]
+}
+
+let petsDirPath = argument(after: "--pets-dir")
+let snapshotPath = argument(after: "--snapshot-window")
+let petIDOverride = argument(after: "--pet")
+let demoMode = arguments.contains("--demo")
+let settingsMode = arguments.contains("--settings")
+let settingsTestMode = arguments.contains("--settings-test")
+
+if arguments.contains("--list-pets") {
+    exit(PetCLI.listPets(petsDir: petsDirPath))
+}
+
+if let path = argument(after: "--validate-pet") {
+    exit(PetCLI.validatePet(at: path))
+}
+
+if let index = arguments.firstIndex(of: "--export-preview") {
+    guard index + 2 < arguments.count else {
+        FileHandle.standardError.write(Data("usage: DeskPet --export-preview <pet-dir> <out.png>\n".utf8))
+        exit(2)
+    }
+    exit(PetCLI.exportPreview(petDir: arguments[index + 1], out: arguments[index + 2]))
+}
+
+let application = NSApplication.shared
+let delegate = AppDelegate()
+application.delegate = delegate
+application.setActivationPolicy(.accessory)
+application.run()

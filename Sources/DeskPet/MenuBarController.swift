@@ -1,0 +1,175 @@
+import AppKit
+
+final class MenuBarController: NSObject, NSMenuDelegate {
+    private let brain: PetBrain
+    private let statusItem: NSStatusItem
+    private let statusMenu = NSMenu()
+
+    var pets: [PetSummary] = []
+    var onSelectPet: ((String) -> Void)?
+    var onReloadPets: (() -> Void)?
+    var onOpenSettings: (() -> Void)?
+
+    init(brain: PetBrain) {
+        self.brain = brain
+        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        super.init()
+
+        if let button = statusItem.button {
+            if let image = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: "MacPet") {
+                image.isTemplate = true
+                button.image = image
+            } else {
+                button.title = "🐱"
+            }
+            button.toolTip = "MacPet"
+        }
+
+        statusMenu.delegate = self
+        statusItem.menu = statusMenu
+        rebuildStatusMenu()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        rebuildStatusMenu()
+    }
+
+    // MARK: - Menus
+
+    private func rebuildStatusMenu() {
+        statusMenu.removeAllItems()
+        statusMenu.addItem(item(
+            title: brain.isHidden ? "显示桌宠" : "隐藏桌宠",
+            action: #selector(toggleVisibility)
+        ))
+        statusMenu.addItem(item(
+            title: brain.isSleeping ? "叫醒" : "哄睡",
+            action: #selector(toggleSleep)
+        ))
+        statusMenu.addItem(item(title: "逗它一下", action: #selector(playWithPet)))
+        statusMenu.addItem(petMenuItem())
+        statusMenu.addItem(sizeMenuItem())
+        statusMenu.addItem(item(title: "回到屏幕中央", action: #selector(recenter)))
+        statusMenu.addItem(item(title: "设置…", action: #selector(openSettings), key: ","))
+        statusMenu.addItem(.separator())
+        statusMenu.addItem(item(title: "退出桌宠", action: #selector(quit), key: "q"))
+    }
+
+    func makeContextMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(item(
+            title: brain.isSleeping ? "叫醒" : "哄睡",
+            action: #selector(toggleSleep)
+        ))
+        menu.addItem(item(title: "逗它一下", action: #selector(playWithPet)))
+        menu.addItem(petMenuItem())
+        menu.addItem(sizeMenuItem())
+        menu.addItem(.separator())
+        menu.addItem(item(title: "隐藏桌宠", action: #selector(toggleVisibility)))
+        menu.addItem(item(title: "设置…", action: #selector(openSettings)))
+        menu.addItem(item(title: "退出桌宠", action: #selector(quit)))
+        return menu
+    }
+
+    private func petMenuItem() -> NSMenuItem {
+        let root = NSMenuItem(title: "宠物", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+
+        if pets.isEmpty {
+            let empty = NSMenuItem(title: "（没有找到角色包）", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            submenu.addItem(empty)
+        } else {
+            let nameCounts = Dictionary(grouping: pets, by: { $0.name }).mapValues { $0.count }
+            for pet in pets {
+                let title = (nameCounts[pet.name] ?? 0) > 1
+                    ? "\(pet.name) (\(pet.id))"
+                    : pet.name
+                let entry = item(title: title, action: #selector(selectPet(_:)))
+                entry.representedObject = pet.id
+                entry.state = pet.id == brain.petID ? .on : .off
+                submenu.addItem(entry)
+            }
+        }
+
+        submenu.addItem(.separator())
+        submenu.addItem(item(title: "打开宠物文件夹", action: #selector(openPetsFolder)))
+        submenu.addItem(item(title: "重新加载角色列表", action: #selector(reloadPets)))
+
+        root.submenu = submenu
+        return root
+    }
+
+    private func sizeMenuItem() -> NSMenuItem {
+        let root = NSMenuItem(title: "大小", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        for value in brain.scalePresets {
+            let entry = item(title: scaleTitle(value), action: #selector(changeScale(_:)))
+            entry.representedObject = value
+            entry.state = brain.scale == value ? .on : .off
+            submenu.addItem(entry)
+        }
+        root.submenu = submenu
+        return root
+    }
+
+    private func scaleTitle(_ value: Int) -> String {
+        switch value {
+        case 3: return "小"
+        case 4: return "中"
+        case 5: return "大"
+        default: return "\(value)×"
+        }
+    }
+
+    private func item(title: String, action: Selector, key: String = "") -> NSMenuItem {
+        let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        entry.target = self
+        return entry
+    }
+
+    // MARK: - Actions
+
+    @objc private func toggleVisibility() {
+        brain.toggleVisibility()
+    }
+
+    @objc private func toggleSleep() {
+        brain.toggleSleep()
+    }
+
+    @objc private func playWithPet() {
+        brain.playWithPet()
+    }
+
+    @objc private func changeScale(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? Int else { return }
+        brain.changeScale(value)
+    }
+
+    @objc private func recenter() {
+        brain.recenter()
+    }
+
+    @objc private func selectPet(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        onSelectPet?(id)
+    }
+
+    @objc private func openPetsFolder() {
+        PetLibrary.ensureUserFolder()
+        NSWorkspace.shared.open(PetLibrary.userPetsURL)
+    }
+
+    @objc private func reloadPets() {
+        onReloadPets?()
+    }
+
+    @objc private func openSettings() {
+        onOpenSettings?()
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+}

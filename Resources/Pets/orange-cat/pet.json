@@ -1,0 +1,172 @@
+{
+  "formatVersion": 1,
+  "id": "orange-cat",
+  "name": "像素橘猫",
+  "author": "DeskPet",
+  "description": "引擎自带的示例角色：会走会睡、可拖拽抛掷的像素橘猫。",
+  "canvas": {
+    "width": 32,
+    "height": 36
+  },
+  "rendering": {
+    "defaultScale": 4,
+    "presets": [
+      3,
+      4,
+      5
+    ],
+    "mirrorForFacing": true,
+    "squashStretch": true
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "frames/idle1.png",
+        "frames/idle2.png",
+        "frames/idle3.png"
+      ],
+      "fps": 0.6,
+      "loop": true
+    },
+    "blink": {
+      "frames": [
+        "frames/blink.png"
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "walk": {
+      "frames": [
+        "frames/walk0.png",
+        "frames/walk1.png",
+        "frames/walk2.png",
+        "frames/walk3.png"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "sleep": {
+      "frames": [
+        "frames/sleep1.png",
+        "frames/sleep2.png"
+      ],
+      "fps": 0.67,
+      "loop": true
+    },
+    "happy": {
+      "frames": [
+        "frames/happy1.png",
+        "frames/happy2.png"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "drag": {
+      "frames": [
+        "frames/drag1.png",
+        "frames/drag2.png"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "fall": {
+      "frames": [
+        "frames/fall.png"
+      ],
+      "fps": 1,
+      "loop": true
+    }
+  },
+  "behavior": {
+    "walkSpeed": 55,
+    "walkDuration": {
+      "min": 1.4,
+      "max": 3.4
+    },
+    "idleDelay": {
+      "min": 2.0,
+      "max": 4.5
+    },
+    "sleepAfter": 90,
+    "autoSleep": true,
+    "happyDuration": 0.95,
+    "jumpVelocity": 560,
+    "gravity": 2200,
+    "blinkEvery": {
+      "min": 2.5,
+      "max": 6.5
+    },
+    "blinkDuration": 0.14
+  },
+  "effects": {
+    "hearts": {
+      "enabled": true,
+      "tint": "#E5526E"
+    },
+    "zzz": {
+      "enabled": true,
+      "tint": "#FFEBCD"
+    },
+    "dust": {
+      "enabled": true,
+      "tint": "#AC9680"
+    },
+    "sweat": {
+      "enabled": true
+    },
+    "exclaim": {
+      "enabled": true
+    },
+    "sparkles": {
+      "enabled": true,
+      "tint": "#FFE28C"
+    }
+  },
+  "shadow": {
+    "enabled": true,
+    "width": 20,
+    "height": 4,
+    "opacity": 0.62
+  },
+  "anchors": {
+    "speech": [
+      0.5,
+      0.96
+    ]
+  },
+  "speech": {
+    "enabled": true,
+    "every": {
+      "min": 45,
+      "max": 110
+    },
+    "duration": 4.2,
+    "maxWidth": 220,
+    "lines": {
+      "idle": [
+        "喵～",
+        "今天也要加油呀",
+        "摸鱼一下？",
+        "盯——",
+        "有点困了…",
+        "记得喝水",
+        "你在忙什么？",
+        "尾巴甩甩"
+      ],
+      "walk": [
+        "散步中…",
+        "去那边看看",
+        "巡视领地"
+      ],
+      "click": [
+        "喵！",
+        "别戳啦～",
+        "在呢在呢"
+      ],
+      "drag": [
+        "哇啊啊——",
+        "放我下来！"
+      ]
+    }
+  }
+}

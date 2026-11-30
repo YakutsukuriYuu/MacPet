@@ -1,0 +1,210 @@
+# MacPet · 桌宠引擎
+
+一个 macOS 桌宠运行时：透明置顶窗口、像素渲染、物理、状态机、拖拽、地面阴影、粒子特效全部由引擎负责；**具体角色是数据包**，不需要改 Swift 代码。
+
+仓库自带两个角色证明这一点：
+
+| 橘猫 · 32×36 | 史莱姆 · 24×28 |
+| --- | --- |
+| ![](docs/images/cat.png) | ![](docs/images/slime.png) |
+
+它们画布不同、动画数量不同（史莱姆没有 blink）、行为参数不同、粒子颜色不同，但跑的是同一份引擎。
+
+[![Build](https://github.com/YakutsukuriYuu/MacPet/actions/workflows/ci.yml/badge.svg)](https://github.com/YakutsukuriYuu/MacPet/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/YakutsukuriYuu/MacPet?display_name=release)](https://github.com/YakutsukuriYuu/MacPet/releases/latest)
+
+---
+
+## 下载
+
+从 [Releases](https://github.com/YakutsukuriYuu/MacPet/releases/latest) 下载最新版：
+
+- `MacPet-<version>-macos-universal.zip`（推荐，解压后把 `MacPet.app` 拖进 Applications）
+- `MacPet-<version>-macos-universal.dmg`
+- `SHA256SUMS.txt` 校验
+
+要求 **macOS 13+**，universal（Apple Silicon + Intel）。当前 Release 使用 **ad-hoc 签名、未公证**，首次打开请右键 App → 打开，或执行：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/MacPet.app
+```
+
+---
+
+## 从源码运行
+
+```bash
+./build.sh
+open "build/MacPet.app"
+```
+
+要求 macOS 13+、Xcode / Swift 工具链。首次运行如果被 Gatekeeper 拦（本地构建一般不会），右键 App → 打开。
+
+菜单栏 🐱 → **宠物** 里切换角色；**打开宠物文件夹** 会打开用户角色目录。
+
+---
+
+## 引擎能力
+
+- **窗口**：透明、无边框、置顶、不抢焦点、无 Dock 图标、跟随所有 Space
+- **渲染**：PNG 帧按整数倍最近邻放大，锐利不糊；支持水平镜像、垂直压缩/拉伸
+- **动画**：按语义状态播放角色包里的动画；缺失状态自动回退到 `idle`
+- **物理**：重力、抛掷、弹跳、落地压扁回弹、屏幕/多显示器边界
+- **行为**：发呆、随机走动、边缘转身、自动睡觉、点击/双击/拖拽/抛出
+- **表现**：地面软阴影（随高度缩放淡出）、爱心/Zzz/灰尘/汗滴/惊叹号/星光粒子
+- **说话**：环境台词 + 点击/拖拽台词，气泡跟随宠物；频率、台词、气泡颜色/锚点由角色包控制
+- **设置窗口**：独立原生页面调整当前角色的倍率、走路速度、自动睡觉、跳跃力度、说话节奏、粒子开关、阴影；按角色持久化，可一键恢复角色默认
+- **角色包**：画布尺寸、帧、动画、帧率、行为参数、特效颜色、阴影、缩放全部可配
+- **工具**：`--list-pets`、`--validate-pet`、`--export-preview`、`--pet`、`--pets-dir`
+
+## 交互
+
+| 操作 | 反应 |
+| --- | --- |
+| 左键单击 | 开心 + 爱心，有时说一句 |
+| 左键双击 | 下蹲蓄力 → 起跳 → 空中拉伸 → 落地压扁回弹 + 灰尘 |
+| 按住拖动 | 被拎起（瞪眼、汗滴、说一句），松手按速度抛出 |
+| 右键 | 哄睡/叫醒、逗它一下、切换宠物、大小、隐藏、退出 |
+| 菜单栏 🐱 | 显示/隐藏、哄睡/叫醒、逗它一下、宠物、大小、居中、设置…、退出 |
+
+---
+
+## 设置窗口
+
+菜单栏 🐱 → **设置…** 打开当前角色的独立设置页：
+
+- **宠物**：大小、显示/隐藏、回到屏幕中央
+- **行为**：走路速度、自动睡觉与等待时间、跳跃力度
+- **说话**：启用、最短/最长间隔、气泡停留时间（台词本身在 `pet.json`）
+- **粒子特效**：爱心 / Zzz / 灰尘 / 汗滴 / 惊叹号 / 星光
+- **阴影**：开关、不透明度
+
+设置是**用户覆盖层**：只影响当前角色，保存在 `UserDefaults`（`petOverrides.<id>`），不会修改角色包；换角色会读取各自的覆盖。“恢复角色默认”会清空覆盖并把倍率恢复为角色默认。
+
+## 做一个自己的桌宠
+
+```bash
+# 用史莱姆示例生成脚手架
+python3 tools/new_pet.py ~/Desktop/my-pet "我的桌宠"
+
+# 替换 frames/ 里的 PNG，改 pet.json，然后校验 + 预览
+./.build/release/DeskPet --validate-pet ~/Desktop/my-pet
+./.build/release/DeskPet --export-preview ~/Desktop/my-pet /tmp/my-pet.png
+```
+
+安装：菜单栏 → 宠物 → 打开宠物文件夹 → 把文件夹放进去 → 重新加载角色列表。
+
+完整教程：[docs/MAKING_A_PET.md](docs/MAKING_A_PET.md)
+格式规范：[docs/PET_FORMAT.md](docs/PET_FORMAT.md)
+引擎架构与扩展边界：[docs/ENGINE.md](docs/ENGINE.md)
+
+最小清单只需要 `idle`；其余可选：
+
+```json
+{
+  "formatVersion": 1,
+  "id": "my-pet",
+  "name": "我的桌宠",
+  "canvas": { "width": 32, "height": 36 },
+  "animations": {
+    "idle": { "frames": ["frames/idle1.png", "frames/idle2.png"], "fps": 1.2, "loop": true },
+    "walk": { "frames": ["frames/walk0.png", "frames/walk1.png"], "fps": 8, "loop": true }
+  }
+}
+```
+
+---
+
+## 命令行
+
+```bash
+# 列出引擎能发现的角色（含搜索路径提示）
+./.build/release/DeskPet --list-pets
+
+# 校验角色包（错误 + 警告），退出码可用于 CI
+./.build/release/DeskPet --validate-pet Resources/Pets/slime
+
+# 把所有动画渲染成对照图
+./.build/release/DeskPet --export-preview Resources/Pets/orange-cat /tmp/cat.png
+
+# 用指定角色/目录启动
+open "build/MacPet.app" --args --pet slime
+open "build/MacPet.app" --args --pets-dir /path/to/pets
+
+# 开发辅助
+./.build/release/DeskPet --settings
+./.build/release/DeskPet --pet slime --snapshot-window /tmp/view.png
+./.build/release/DeskPet --demo   # 1s 台词+爱心 → 3s 睡觉 → 7s 起跳 → 9s 切换角色（若有）
+```
+
+角色搜索顺序（同 `id` 先找到的优先）：
+
+1. `--pets-dir <目录>`
+2. `~/Library/Application Support/MacPet/Pets/`
+3. App 内置 `Contents/Resources/Pets/`
+4. 当前目录 `Resources/Pets/`（开发用）
+
+---
+
+## 工程结构
+
+```
+Package.swift
+build.sh                      构建 + 打包 MacPet.app（含 Resources/Pets）
+Resources/Pets/
+  orange-cat/                 示例 1：32×36 像素橘猫
+  slime/                      示例 2：24×28 史莱姆（无 blink，验证兜底）
+Sources/DeskPet/
+  main.swift                  入口与 CLI 参数
+  AppDelegate.swift           启动、选角色、切换/重载、无角色提示
+  PetPack.swift               清单模型、默认值、校验
+  PetLibrary.swift            角色发现（用户/内置/开发目录）
+  PetAssets.swift             PNG → 缩放/镜像/压缩 → CGImage
+  PetAnimator.swift           语义状态 → 动画帧
+  PetBrain.swift              状态机、物理、拖拽、动画调度、粒子触发
+  PetSettings.swift           按角色的设置覆盖层与合并逻辑
+  SettingsModel.swift         设置页数据模型、防抖应用、持久化
+  SettingsView.swift          独立设置窗口（SwiftUI）
+  GroundShadow.swift          地面软阴影窗口
+  Effects.swift               屏幕级粒子层
+  PetWindow.swift             透明置顶 NSPanel
+  PetView.swift               最近邻绘制 + 鼠标事件
+  MenuBarController.swift     菜单栏/右键菜单/宠物列表
+  Preferences.swift           当前角色、每角色倍率、位置
+  PetCLI.swift                list/validate/export-preview
+  PixelTypes.swift            Facing / PixelColor
+tools/
+  gen_cat.py                  橘猫美术生成器（输出 PNG 包）
+  gen_slime.py                史莱姆美术生成器
+  new_pet.py                  角色包脚手架
+docs/
+  PET_FORMAT.md               角色包格式规范
+  MAKING_A_PET.md             角色制作教程
+  ENGINE.md                   引擎架构与扩展边界
+```
+
+---
+
+## 开发
+
+美术源在 `tools/gen_cat.py` / `tools/gen_slime.py`，生成到 `Resources/Pets/`：
+
+```bash
+python3 tools/gen_cat.py
+python3 tools/gen_slime.py
+./build.sh
+```
+
+引擎没有第三方依赖。所有窗口和状态机在主线程，`PetBrain` 以 60Hz 驱动物理和位置；粒子层只在有粒子时运行。
+
+### 边界
+
+当前是**内容驱动**引擎：角色能定义外观、动画、时序参数、特效/阴影/缩放；**行为状态机是固定的**。新增“爬窗口、跟随鼠标、养成、语音”等行为需要扩展引擎，见 [docs/ENGINE.md](docs/ENGINE.md)。
+
+其他限制：单角色在场、仅 PNG 逐帧、仅水平镜像、无开机自启。
+
+---
+
+## 许可证
+
+[MIT](LICENSE) © 2026 YakutsukuriYuu

@@ -1,0 +1,162 @@
+{
+  "formatVersion": 1,
+  "id": "slime",
+  "name": "史莱姆",
+  "author": "DeskPet",
+  "description": "第二个示例角色：24×28 的小史莱姆，用来验证角色包与橘猫完全无关。",
+  "canvas": {
+    "width": 24,
+    "height": 28
+  },
+  "rendering": {
+    "defaultScale": 5,
+    "presets": [
+      4,
+      5,
+      6
+    ],
+    "mirrorForFacing": true,
+    "squashStretch": true
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "frames/idle1.png",
+        "frames/idle2.png"
+      ],
+      "fps": 1.2,
+      "loop": true
+    },
+    "walk": {
+      "frames": [
+        "frames/walk0.png",
+        "frames/walk1.png",
+        "frames/walk2.png",
+        "frames/walk3.png"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "sleep": {
+      "frames": [
+        "frames/sleep.png"
+      ],
+      "fps": 0.8,
+      "loop": true
+    },
+    "happy": {
+      "frames": [
+        "frames/happy.png"
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "drag": {
+      "frames": [
+        "frames/drag.png"
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "fall": {
+      "frames": [
+        "frames/fall.png"
+      ],
+      "fps": 4,
+      "loop": true
+    }
+  },
+  "behavior": {
+    "walkSpeed": 40,
+    "walkDuration": {
+      "min": 1.2,
+      "max": 2.8
+    },
+    "idleDelay": {
+      "min": 2.2,
+      "max": 4.2
+    },
+    "sleepAfter": 120,
+    "autoSleep": true,
+    "happyDuration": 0.9,
+    "jumpVelocity": 520,
+    "gravity": 1900,
+    "blinkEvery": {
+      "min": 2.5,
+      "max": 6.5
+    },
+    "blinkDuration": 0.14
+  },
+  "effects": {
+    "hearts": {
+      "enabled": true,
+      "tint": "#7ED957"
+    },
+    "zzz": {
+      "enabled": true,
+      "tint": "#D7F7C0"
+    },
+    "dust": {
+      "enabled": true,
+      "tint": "#B8C4A8"
+    },
+    "sweat": {
+      "enabled": true
+    },
+    "exclaim": {
+      "enabled": true
+    },
+    "sparkles": {
+      "enabled": true,
+      "tint": "#B8EA9A"
+    }
+  },
+  "shadow": {
+    "enabled": true,
+    "width": 14,
+    "height": 3,
+    "opacity": 0.55
+  },
+  "anchors": {
+    "speech": [
+      0.5,
+      0.78
+    ]
+  },
+  "speech": {
+    "enabled": true,
+    "every": {
+      "min": 50,
+      "max": 120
+    },
+    "duration": 4.0,
+    "maxWidth": 220,
+    "bubble": {
+      "background": "#F2FFE4",
+      "text": "#1E3A1A",
+      "border": "#2E5A2A"
+    },
+    "lines": {
+      "idle": [
+        "咕噜咕噜…",
+        "我是果冻",
+        "摸摸我～",
+        "今天的湿度不错",
+        "软乎乎",
+        "要不要戳一下？"
+      ],
+      "walk": [
+        "移动中…",
+        "咕叽咕叽"
+      ],
+      "click": [
+        "噗！",
+        "好痒"
+      ],
+      "drag": [
+        "要变形了！",
+        "轻一点…"
+      ]
+    }
+  }
+}

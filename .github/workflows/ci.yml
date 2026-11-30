@@ -1,0 +1,39 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build -c release --product DeskPet
+
+      - name: Validate pet packs
+        run: |
+          set -euo pipefail
+          BIN="$(swift build -c release --show-bin-path)/DeskPet"
+          "$BIN" --validate-pet Resources/Pets/orange-cat
+          "$BIN" --validate-pet Resources/Pets/slime
+
+      - name: Assemble app bundle
+        run: |
+          set -euo pipefail
+          BIN="$(swift build -c release --show-bin-path)/DeskPet"
+          DESKPET_BINARY="$BIN" VERSION=0.0.0 BUILD_NUMBER="$GITHUB_RUN_NUMBER" ./build.sh
+
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacPet-app
+          path: build/MacPet.app

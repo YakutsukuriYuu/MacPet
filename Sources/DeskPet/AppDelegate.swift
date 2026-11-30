@@ -1,0 +1,150 @@
+import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var library: PetLibrary?
+    private var brain: PetBrain?
+    private var menuBar: MenuBarController?
+    private var settingsWindow: SettingsWindowController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        PetLibrary.ensureUserFolder()
+
+        let library = PetLibrary(petsDir: petsDirPath.map { URL(fileURLWithPath: $0) })
+        let packs = library.reload()
+        self.library = library
+
+        let preferredID = petIDOverride ?? Prefs.selectedPetID
+        let preferredPack = preferredID.flatMap { library.pack(id: $0) }
+        guard let initial = preferredPack ?? library.pack(id: "orange-cat") ?? packs.first else {
+            presentNoPetsAlert()
+            NSApp.terminate(nil)
+            return
+        }
+
+        let brain = PetBrain(pack: initial)
+        let menuBar = MenuBarController(brain: brain)
+        let settingsWindow = SettingsWindowController(brain: brain)
+        brain.contextMenuProvider = { [weak menuBar] in menuBar?.makeContextMenu() }
+
+        self.brain = brain
+        self.menuBar = menuBar
+        self.settingsWindow = settingsWindow
+        Prefs.selectedPetID = initial.id
+
+        menuBar.pets = library.summaries
+        menuBar.onSelectPet = { [weak self] id in self?.switchPet(id: id) }
+        menuBar.onReloadPets = { [weak self] in self?.reloadPets() }
+        menuBar.onOpenSettings = { [weak self] in self?.settingsWindow?.show() }
+
+        brain.start()
+
+        if settingsMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                settingsWindow.show()
+            }
+        }
+
+        if settingsTestMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                brain.setOverrides(PetOverrides(
+                    behavior: BehaviorOverrides(
+                        walkSpeed: 88,
+                        autoSleep: true,
+                        sleepAfter: 42,
+                        jumpVelocity: 620
+                    ),
+                    effects: EffectsOverrides(
+                        hearts: false,
+                        zzz: true,
+                        dust: true,
+                        sweat: true,
+                        exclaim: true,
+                        sparkles: true
+                    ),
+                    speech: SpeechOverrides(
+                        enabled: true,
+                        intervalMin: 12,
+                        intervalMax: 25,
+                        duration: 5
+                    ),
+                    shadow: ShadowOverrides(enabled: true, opacity: 0.9)
+                ))
+                settingsWindow.show()
+            }
+        }
+
+        if let path = snapshotPath {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                brain.snapshot(to: path)
+                NSApp.terminate(nil)
+            }
+        }
+
+        if demoMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                brain.playWithPet()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                brain.toggleSleep()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) {
+                brain.toggleSleep()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7.0) {
+                brain.demoJump()
+            }
+            if let other = library.packs.first(where: { $0.id != initial.id }) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 9.0) {
+                    self.switchPet(id: other.id)
+                }
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        brain?.saveState()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    private func switchPet(id: String) {
+        guard let pack = library?.pack(id: id), let brain else { return }
+        brain.switchPack(to: pack)
+        Prefs.selectedPetID = id
+        settingsWindow?.refresh()
+    }
+
+    private func reloadPets() {
+        guard let library else { return }
+        library.reload()
+        menuBar?.pets = library.summaries
+
+        if let brain, let pack = library.pack(id: brain.petID) {
+            brain.switchPack(to: pack)
+            settingsWindow?.refresh()
+        } else if let first = library.packs.first {
+            switchPet(id: first.id)
+        }
+    }
+
+    private func presentNoPetsAlert() {
+        let alert = NSAlert()
+        alert.messageText = "没有找到任何桌宠角色包"
+        alert.informativeText = """
+        请把角色包（包含 pet.json 的文件夹）放到：
+        \(PetLibrary.userPetsURL.path)
+
+        也可以在启动时指定目录：
+        DeskPet --pets-dir <目录>
+        """
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "打开宠物文件夹")
+        alert.addButton(withTitle: "退出")
+        if alert.runModal() == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(PetLibrary.userPetsURL)
+        }
+    }
+}
