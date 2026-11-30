@@ -20,6 +20,18 @@ struct PetManifest: Codable {
     let effects: EffectsSpec?
     let shadow: ShadowSpec?
     let speech: SpeechSpec?
+    let games: GamesSpec?
+
+    struct GamesSpec: Codable {
+        let catchSnacks: CatchSnacksSpec?
+    }
+
+    struct CatchSnacksSpec: Codable {
+        let snackImage: String?
+        let bonusImage: String?
+        let catchAnimation: String?
+        let finishLines: [String]?
+    }
 
     struct CanvasSpec: Codable {
         let width: Int
@@ -213,6 +225,13 @@ struct ResolvedEffects {
     var sparkles = ResolvedEffect(tint: RGBColor(r: 255, g: 226, b: 140))
 }
 
+struct ResolvedCatchSnacks {
+    var snackImageURL: URL?
+    var bonusImageURL: URL?
+    var catchAnimation = "happy"
+    var finishLines: [String] = []
+}
+
 struct ResolvedShadow {
     var enabled: Bool = true
     var width: Double = 20
@@ -307,6 +326,18 @@ struct PetPack {
         if let point = Self.normalized(spec.zzz) { resolved.zzz = point }
         if let point = Self.normalized(spec.sweat) { resolved.sweat = point }
         if let point = Self.normalized(spec.speech) { resolved.speech = point }
+        return resolved
+    }
+
+    var catchSnacks: ResolvedCatchSnacks {
+        var resolved = ResolvedCatchSnacks()
+        guard let spec = manifest.games?.catchSnacks else { return resolved }
+        if let path = spec.snackImage { resolved.snackImageURL = frameURL(path) }
+        if let path = spec.bonusImage { resolved.bonusImageURL = frameURL(path) }
+        if let animation = spec.catchAnimation { resolved.catchAnimation = animation }
+        resolved.finishLines = (spec.finishLines ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
         return resolved
     }
 
@@ -499,7 +530,10 @@ enum PetPackLoader {
         }
         let semanticAnimations: Set<String> = ["idle", "blink", "walk", "sleep", "drag", "fall", "happy"]
         let actions = manifest.idleActions ?? []
-        let knownAnimations = semanticAnimations.union(actions.map(\.animation))
+        var knownAnimations = semanticAnimations.union(actions.map(\.animation))
+        if let animation = manifest.games?.catchSnacks?.catchAnimation {
+            knownAnimations.insert(animation)
+        }
         for key in manifest.animations.keys where !knownAnimations.contains(key) {
             issues.append(PetIssue(severity: .warning, message: "未知动画名 \(key)，请在 idleActions 中声明以供播放"))
         }
@@ -575,6 +609,25 @@ enum PetPackLoader {
                         severity: .error,
                         message: "帧 \(frame) 尺寸 \(size.width)×\(size.height) 与 canvas \(manifest.canvas.width)×\(manifest.canvas.height) 不一致"
                     ))
+                }
+            }
+        }
+
+        if let game = manifest.games?.catchSnacks {
+            if let name = game.catchAnimation, manifest.animations[name] == nil {
+                issues.append(PetIssue(severity: .error, message: "games.catchSnacks.catchAnimation 引用了不存在的动画 \(name)"))
+            }
+            for (name, path) in [("snackImage", game.snackImage), ("bonusImage", game.bonusImage)] {
+                guard let path else { continue }
+                guard let imageURL = safeFrameURL(path, packURL: url) else {
+                    issues.append(PetIssue(severity: .error, message: "games.catchSnacks.\(name) 路径越界：\(path)"))
+                    continue
+                }
+                if imageURL.pathExtension.lowercased() != "png" {
+                    issues.append(PetIssue(severity: .error, message: "games.catchSnacks.\(name) 需要 PNG 图片"))
+                }
+                if checkFiles, imageSize(at: imageURL) == nil {
+                    issues.append(PetIssue(severity: .error, message: "无法读取游戏图片：\(path)"))
                 }
             }
         }

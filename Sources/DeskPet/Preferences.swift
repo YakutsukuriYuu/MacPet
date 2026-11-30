@@ -61,6 +61,20 @@ enum Prefs {
         "petOverrides.\(petID)"
     }
 
+    static func highScore(for gameID: String, petID: String) -> Int {
+        let records = defaults.dictionary(forKey: "gameHighScores") as? [String: Int] ?? [:]
+        return max(0, records["\(gameID).\(petID)"] ?? 0)
+    }
+
+    @discardableResult
+    static func recordScore(_ score: Int, for gameID: String, petID: String) -> Bool {
+        guard score > highScore(for: gameID, petID: petID) else { return false }
+        var records = defaults.dictionary(forKey: "gameHighScores") as? [String: Int] ?? [:]
+        records["\(gameID).\(petID)"] = score
+        defaults.set(records, forKey: "gameHighScores")
+        return true
+    }
+
     static var visible: Bool {
         get {
             if defaults.object(forKey: Key.visible) == nil { return true }

@@ -2,13 +2,13 @@
 
 一个 macOS 桌宠运行时：透明置顶窗口、像素渲染、物理、状态机、拖拽、地面阴影、粒子特效全部由引擎负责；**具体角色是数据包**，不需要改 Swift 代码。
 
-仓库自带两个角色证明这一点：
+当前源码自带两套新版像素角色，以下是静态帧对照：
 
-| 橘猫 · 32×36 | 史莱姆 · 24×28 |
+| 橘猫 · 全身步态与团卧睡姿 | 史莱姆 · 软体动作 |
 | --- | --- |
-| ![](docs/images/cat.png) | ![](docs/images/slime.png) |
+| ![橘猫动画帧对照](docs/images/cat.png) | ![史莱姆动画帧对照](docs/images/slime.png) |
 
-它们画布不同、动画数量不同（史莱姆没有 blink）、行为参数不同、粒子颜色不同，但跑的是同一份引擎。
+橘猫以完整帧表现全身步态、团卧呼吸，并提供梳毛 `groom`、伸展 `stretch`、张望 `look`、哈欠 `yawn`；史莱姆提供摇摆 `sway` 和鼓起 `puff`。两包都设 `rendering.proceduralMotion: false`，避免整窗起伏与逐帧身体动作叠加。它们的画布、动作和行为参数各自配置，使用同一份引擎。
 
 [![Build](https://github.com/YakutsukuriYuu/MacPet/actions/workflows/ci.yml/badge.svg)](https://github.com/YakutsukuriYuu/MacPet/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/YakutsukuriYuu/MacPet?display_name=release)](https://github.com/YakutsukuriYuu/MacPet/releases/latest)
@@ -47,14 +47,15 @@ open "build/MacPet.app"
 ## 引擎能力
 
 - **窗口**：透明、无边框、置顶、不抢焦点、无 Dock 图标、跟随所有 Space
-- **渲染**：PNG 帧按整数倍最近邻放大，锐利不糊；支持水平镜像、垂直压缩/拉伸
-- **动画**：按语义状态播放角色包里的动画；缺失状态自动回退到 `idle`
+- **渲染**：PNG 帧按整数倍最近邻放大，锐利不糊；支持水平镜像、垂直压缩/拉伸，完整帧动作可关闭程序化整窗起伏
+- **动画**：按固定核心语义播放；缺失语义动画回退到 `idle`，缺少 `blink` 则跳过覆盖；眨眼只覆盖普通 idle，走路时跳过
 - **物理**：重力、抛掷、弹跳、落地压扁回弹、屏幕/多显示器边界
-- **行为**：发呆、随机走动、边缘转身、自动睡觉、点击/双击/拖拽/抛出
-- **表现**：地面软阴影（随高度缩放淡出）、爱心/Zzz/灰尘/汗滴/惊叹号/星光粒子
+- **行为**：固定核心行为（发呆、随机走动、边缘转身、自动睡觉、点击/双击/拖拽/抛出）+ 角色可配置的一次性日常动作，无脚本
+- **日常动作**：地面 idle 安静期按权重和冷却播放自定义 clip；点击、拖拽、跳跃、睡觉、隐藏、切包优先中断，不延迟自动睡觉
+- **表现**：地面软阴影（接地尺寸与透明度可配，随高度收缩变淡）、爱心/Zzz/灰尘/汗滴/惊叹号/星光粒子
 - **说话**：环境台词 + 点击/拖拽台词，气泡跟随宠物；频率、台词、气泡颜色/锚点由角色包控制
-- **设置窗口**：独立原生页面调整当前角色的倍率、走路速度、自动睡觉、跳跃力度、说话节奏、粒子开关、阴影；按角色持久化，可一键恢复角色默认
-- **角色包**：画布尺寸、帧、动画、帧率、行为参数、特效颜色、阴影、缩放全部可配
+- **设置窗口**：独立原生页面调整当前角色的倍率、走路速度、自动睡觉、跳跃力度、日常小动作开关、说话节奏、粒子开关、阴影；按角色持久化，可一键恢复角色默认
+- **角色包**：画布尺寸、帧、动画、帧率、日常动作列表/权重/冷却、行为参数、特效颜色、阴影、缩放全部可配
 - **工具**：`--list-pets`、`--validate-pet`、`--export-preview`、`--pet`、`--pets-dir`
 
 ## 交互
@@ -64,8 +65,14 @@ open "build/MacPet.app"
 | 左键单击 | 开心 + 爱心，有时说一句 |
 | 左键双击 | 下蹲蓄力 → 起跳 → 空中拉伸 → 落地压扁回弹 + 灰尘 |
 | 按住拖动 | 被拎起（瞪眼、汗滴、说一句），松手按速度抛出 |
-| 右键 | 哄睡/叫醒、逗它一下、切换宠物、大小、隐藏、退出 |
-| 菜单栏 🐱 | 显示/隐藏、哄睡/叫醒、逗它一下、宠物、大小、居中、设置…、退出 |
+| 右键 | 哄睡/叫醒、逗它一下、游戏 → 接零食、切换宠物、大小、隐藏、退出 |
+| 菜单栏 🐱 | 显示/隐藏、哄睡/叫醒、逗它一下、游戏 → 接零食、宠物、大小、居中、设置…、退出 |
+
+### 接零食
+
+第一版只有这一款小游戏。从菜单栏或宠物右键的 **游戏 → 接零食** 开始，3 秒准备后游玩 40 秒；左右移动鼠标控制宠物，无需按住鼠标。普通零食基础 10 分、金色零食基础 30 分，连续接到 5 / 10 个后倍率升为 2× / 3×；漏接只中断连击，不扣分。结束显示本轮结果和当前角色的最高分（best），可点“再来一局”；最高分按角色分别保存。
+
+切换角色、隐藏、调整缩放、睡眠或进入设置会结束当前游戏。橘猫接小鱼干与金色小鱼干，史莱姆接能量球与金色能量球。角色包可用根级 `games.catchSnacks` 自定义道具 PNG、接取动画与结束台词；结束台词尊重说话开关。未配置的旧 `formatVersion: 1` 包仍可玩，使用内置饼干、金星和 `happy`（缺失时 `idle`），见[格式规范](docs/PET_FORMAT.md#91-接零食gamescatchsnacks可选)。
 
 ---
 
@@ -74,7 +81,7 @@ open "build/MacPet.app"
 菜单栏 🐱 → **设置…** 打开当前角色的独立设置页：
 
 - **宠物**：大小、显示/隐藏、回到屏幕中央
-- **行为**：走路速度、自动睡觉与等待时间、跳跃力度
+- **行为**：走路速度、自动睡觉与等待时间、跳跃力度、日常小动作开关
 - **说话**：启用、最短/最长间隔、气泡停留时间（台词本身在 `pet.json`）
 - **粒子特效**：爱心 / Zzz / 灰尘 / 汗滴 / 惊叹号 / 星光
 - **阴影**：开关、不透明度
@@ -98,7 +105,7 @@ python3 tools/new_pet.py ~/Desktop/my-pet "我的桌宠"
 格式规范：[docs/PET_FORMAT.md](docs/PET_FORMAT.md)
 引擎架构与扩展边界：[docs/ENGINE.md](docs/ENGINE.md)
 
-最小清单只需要 `idle`；其余可选：
+最小清单只需要 `idle`；其他动画和日常动作可选：
 
 ```json
 {
@@ -112,6 +119,8 @@ python3 tools/new_pet.py ~/Desktop/my-pet "我的桌宠"
   }
 }
 ```
+
+要加日常动作，在 `animations` 里提供自定义 clip，再用根级 `idleActions` 登记，例如 `[{ "animation": "groom", "weight": 2, "cooldown": 28 }]`。clip 沿用 `frames` / `fps` / `loop`，调度时强制一次播放；不得引用 `idle` / `walk` / `blink` / `sleep` / `happy` / `drag` / `fall` 或不存在的 clip，否则校验报错。动作间隔由 `behavior.idleActionEvery` 配置，用户可在设置中切换“日常小动作”。这些都是 `formatVersion: 1` 的可选扩展，旧角色包无需迁移；完整默认值与调度规则见[格式规范](docs/PET_FORMAT.md#41-一次性日常动作idleactions可选)。
 
 ---
 
@@ -135,6 +144,7 @@ open "build/MacPet.app" --args --pets-dir /path/to/pets
 ./.build/release/DeskPet --settings
 ./.build/release/DeskPet --pet slime --snapshot-window /tmp/view.png
 ./.build/release/DeskPet --demo   # 1s 台词+爱心 → 3s 睡觉 → 7s 起跳 → 9s 切换角色（若有）
+./.build/release/DeskPet --pet orange-cat --demo-actions  # 依次预览当前角色声明的日常动作
 ```
 
 角色搜索顺序（同 `id` 先找到的优先）：
@@ -152,8 +162,8 @@ open "build/MacPet.app" --args --pets-dir /path/to/pets
 Package.swift
 build.sh                      构建 + 打包 MacPet.app（含 Resources/Pets）
 Resources/Pets/
-  orange-cat/                 示例 1：32×36 像素橘猫
-  slime/                      示例 2：24×28 史莱姆（无 blink，验证兜底）
+  orange-cat/                 像素橘猫：全身步态、团卧、groom/stretch/look/yawn
+  slime/                      史莱姆：软体动作、sway/puff
 Sources/DeskPet/
   main.swift                  入口与 CLI 参数
   AppDelegate.swift           启动、选角色、切换/重载、无角色提示
@@ -195,11 +205,18 @@ python3 tools/gen_slime.py
 ./build.sh
 ```
 
+仅重建两包的 16×16 RGBA 游戏道具与补齐可选 `games.catchSnacks` 默认字段，可执行以下命令；只使用 Python 标准库，不触碰角色帧或预览图，并保留现有游戏配置。完整角色生成也会重建道具、保留 `games`，不删除旧帧文件。
+
+```bash
+python3 -I tools/gen_cat.py --games-only
+python3 -I tools/gen_slime.py --games-only
+```
+
 引擎没有第三方依赖。所有窗口和状态机在主线程，`PetBrain` 以 60Hz 驱动物理和位置；粒子层只在有粒子时运行。
 
 ### 边界
 
-当前是**内容驱动**引擎：角色能定义外观、动画、时序参数、特效/阴影/缩放；**行为状态机是固定的**。新增“爬窗口、跟随鼠标、养成、语音”等行为需要扩展引擎，见 [docs/ENGINE.md](docs/ENGINE.md)。
+当前是**内容驱动**引擎：固定核心行为 + 可配置的一次性日常动作，角色不执行脚本。角色能定义外观、动画、日常动作列表/权重/冷却、时序参数、特效/阴影/缩放；日常动作仅在地面 idle 的安静期、鼠标未按住时播放，不更新 `lastInteraction`，自动睡觉到期优先。新增“爬窗口、跟随鼠标、养成、语音”等行为逻辑仍需要扩展引擎，见 [docs/ENGINE.md](docs/ENGINE.md)。
 
 其他限制：单角色在场、仅 PNG 逐帧、仅水平镜像、无开机自启。
 

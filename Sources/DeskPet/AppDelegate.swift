@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var brain: PetBrain?
     private var menuBar: MenuBarController?
     private var settingsWindow: SettingsWindowController?
+    private var catchSnacks: CatchSnacksController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -25,19 +26,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let brain = PetBrain(pack: initial)
         let menuBar = MenuBarController(brain: brain)
         let settingsWindow = SettingsWindowController(brain: brain)
+        let catchSnacks = CatchSnacksController(brain: brain)
         brain.contextMenuProvider = { [weak menuBar] in menuBar?.makeContextMenu() }
 
         self.brain = brain
         self.menuBar = menuBar
         self.settingsWindow = settingsWindow
+        self.catchSnacks = catchSnacks
         Prefs.selectedPetID = initial.id
 
         menuBar.pets = library.summaries
         menuBar.onSelectPet = { [weak self] id in self?.switchPet(id: id) }
         menuBar.onReloadPets = { [weak self] in self?.reloadPets() }
-        menuBar.onOpenSettings = { [weak self] in self?.settingsWindow?.show() }
+        menuBar.onOpenSettings = { [weak self] in
+            self?.catchSnacks?.cancel()
+            self?.settingsWindow?.show()
+        }
+        menuBar.onStartCatchSnacks = { [weak catchSnacks] in catchSnacks?.start() }
+        menuBar.onEndGame = { [weak catchSnacks] in catchSnacks?.endRound() }
 
         brain.start()
+
+        if catchSnacksMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                catchSnacks.start()
+            }
+        }
 
         if settingsMode {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -113,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        catchSnacks?.cancel()
         brain?.saveState()
     }
 

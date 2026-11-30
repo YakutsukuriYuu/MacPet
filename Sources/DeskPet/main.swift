@@ -14,6 +14,7 @@ let snapshotPath = argument(after: "--snapshot-window")
 let petIDOverride = argument(after: "--pet")
 let demoMode = arguments.contains("--demo")
 let demoActionsMode = arguments.contains("--demo-actions")
+let catchSnacksMode = arguments.contains("--catch-snacks")
 let settingsMode = arguments.contains("--settings")
 let settingsTestMode = arguments.contains("--settings-test")
 

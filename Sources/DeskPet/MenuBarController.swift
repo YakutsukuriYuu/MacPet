@@ -9,6 +9,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     var onSelectPet: ((String) -> Void)?
     var onReloadPets: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onStartCatchSnacks: (() -> Void)?
+    var onEndGame: (() -> Void)?
 
     init(brain: PetBrain) {
         self.brain = brain
@@ -47,6 +49,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             action: #selector(toggleSleep)
         ))
         statusMenu.addItem(item(title: "逗它一下", action: #selector(playWithPet)))
+        statusMenu.addItem(gameMenuItem())
         statusMenu.addItem(petMenuItem())
         statusMenu.addItem(sizeMenuItem())
         statusMenu.addItem(item(title: "回到屏幕中央", action: #selector(recenter)))
@@ -62,6 +65,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             action: #selector(toggleSleep)
         ))
         menu.addItem(item(title: "逗它一下", action: #selector(playWithPet)))
+        menu.addItem(gameMenuItem())
         menu.addItem(petMenuItem())
         menu.addItem(sizeMenuItem())
         menu.addItem(.separator())
@@ -69,6 +73,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(item(title: "设置…", action: #selector(openSettings)))
         menu.addItem(item(title: "退出桌宠", action: #selector(quit)))
         return menu
+    }
+
+    private func gameMenuItem() -> NSMenuItem {
+        let root = NSMenuItem(title: "游戏", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        let start = item(title: "接零食", action: #selector(startCatchSnacks))
+        start.isEnabled = !brain.isGameControlled && onStartCatchSnacks != nil
+        start.state = brain.isGameControlled ? .on : .off
+        submenu.addItem(start)
+        if brain.isGameControlled {
+            submenu.addItem(.separator())
+            submenu.addItem(item(title: "结束本局", action: #selector(endGame)))
+        }
+        root.submenu = submenu
+        return root
     }
 
     private func petMenuItem() -> NSMenuItem {
@@ -129,6 +149,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     // MARK: - Actions
+
+    @objc private func startCatchSnacks() {
+        onStartCatchSnacks?()
+    }
+
+    @objc private func endGame() {
+        onEndGame?()
+    }
 
     @objc private func toggleVisibility() {
         brain.toggleVisibility()

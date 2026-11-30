@@ -33,6 +33,10 @@ final class PetBrain: PetViewDelegate {
     private(set) var isHidden = false
 
     var contextMenuProvider: (() -> NSMenu?)?
+    private(set) var isGameControlled = false
+    private var gameTick: ((TimeInterval, TimeInterval) -> Void)?
+    private var gameCancel: (() -> Void)?
+    private var gamePlayback: IdleActionPlayback?
 
     private var timer: Timer?
     private var now: TimeInterval = 0
@@ -227,7 +231,11 @@ final class PetBrain: PetViewDelegate {
             squashTarget = 1
         }
         updateSquash(dt: dt)
-        step(dt: dt)
+        if let gameTick {
+            gameTick(now, dt)
+        } else {
+            step(dt: dt)
+        }
         applyWindowPosition()
         updateSpeech()
         groundShadow.update(
@@ -305,7 +313,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func updateSpeech() {
-        guard speechConfig.enabled, !isHidden else {
+        guard speechConfig.enabled, !isHidden, !isGameControlled else {
             speech.hide()
             return
         }
@@ -544,7 +552,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func bobOffset() -> CGFloat {
-        guard pack.proceduralMotion, idleActionScheduler.playback == nil else { return 0 }
+        guard !isGameControlled, pack.proceduralMotion, idleActionScheduler.playback == nil else { return 0 }
         switch activity {
         case .walking:
             return CGFloat(abs(sin(now * 12.0))) * 2.5
@@ -560,7 +568,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func horizontalBob() -> CGFloat {
-        guard pack.proceduralMotion, activity == .walking else { return 0 }
+        guard !isGameControlled, pack.proceduralMotion, activity == .walking else { return 0 }
         return CGFloat(sin(now * 12.0)) * 1.5
     }
 
@@ -582,7 +590,7 @@ final class PetBrain: PetViewDelegate {
     // MARK: - Rendering
 
     private func desiredSemantic() -> PetAnimator.Semantic {
-        if now < blinkUntil,
+        if !isGameControlled, now < blinkUntil,
            activity == .idle, idleActionScheduler.playback == nil,
            pack.animation("blink") != nil {
             return .blink
@@ -599,7 +607,9 @@ final class PetBrain: PetViewDelegate {
 
     private func renderFrame(force: Bool = false) {
         let path: String?
-        if activity == .idle, let playback = idleActionScheduler.playback {
+        if isGameControlled, let playback = gamePlayback, now < playback.endsAt {
+            path = animator.framePath(at: now, playback: playback)
+        } else if activity == .idle, let playback = idleActionScheduler.playback {
             path = animator.framePath(at: now, playback: playback)
         } else {
             path = animator.framePath(at: now, semantic: desiredSemantic())
@@ -637,6 +647,7 @@ final class PetBrain: PetViewDelegate {
     // MARK: - Pack switching
 
     func switchPack(to newPack: PetPack) {
+        interruptGameControl()
         let centerX = origin.x + windowWidth / 2
         let bottomY = origin.y
 
@@ -693,6 +704,133 @@ final class PetBrain: PetViewDelegate {
         clampToScreen()
         applyWindowPosition()
         renderFrame(force: true)
+    }
+
+    // MARK: - Game control
+
+    func beginGameControl(
+        onTick: @escaping (TimeInterval, TimeInterval) -> Void,
+        onCancel: @escaping () -> Void
+    ) -> PetGameContext? {
+        guard !isGameControlled, activity != .dragging else { return nil }
+        now = max(now, ProcessInfo.processInfo.systemUptime)
+        showPet()
+        if activity == .sleeping { wake() }
+        refreshScreen()
+        cancelIdleAction()
+        velocity = .zero
+        pendingJumpAt = 0
+        stretchUntil = 0
+        currentSquash = 1
+        squashVelocity = 0
+        squashTarget = 1
+        blinkUntil = 0
+        draggingStarted = false
+        dragSamples.removeAll()
+        gamePlayback = nil
+        happyUntil = 0
+        isMousePressed = false
+        origin.y = floorY
+        activity = .idle
+        speech.hide()
+        effects.clear()
+        clampToScreen()
+        animator.reset()
+        isGameControlled = true
+        gameTick = onTick
+        gameCancel = onCancel
+        applyWindowPosition()
+        renderFrame(force: true)
+        let number = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+        return PetGameContext(
+            pack: pack,
+            screenNumber: number,
+            screenFrame: screen.visibleFrame,
+            petFrame: CGRect(x: origin.x, y: floorY, width: windowWidth, height: windowHeight),
+            scale: scale
+        )
+    }
+
+    @discardableResult
+    func updateGameControl(centerX: CGFloat, dt: TimeInterval) -> CGRect {
+        guard isGameControlled else { return window.frame }
+        let bounds = screen.visibleFrame
+        let target = min(max(centerX - windowWidth / 2, bounds.minX), max(bounds.minX, bounds.maxX - windowWidth))
+        let previousX = origin.x
+        origin.x += (target - origin.x) * min(1, max(0, CGFloat(dt)) * 18)
+        origin.y = floorY
+        let movement = origin.x - previousX
+        if abs(movement) > 0.25 { facing = movement < 0 ? .left : .right }
+        if now >= happyUntil {
+            gamePlayback = nil
+            activity = abs(movement) > 0.25 ? .walking : .idle
+        }
+        return CGRect(x: origin.x, y: origin.y, width: windowWidth, height: windowHeight)
+    }
+
+    func gameCatch(animation: String?, bonus: Bool) {
+        guard isGameControlled else { return }
+        let name = animation ?? "happy"
+        var duration = behavior.happyDuration
+        if let clip = pack.animation(name), !clip.frames.isEmpty, clip.fps > 0 {
+            duration = Double(clip.frames.count) / clip.fps
+            gamePlayback = IdleActionPlayback(animation: name, startedAt: now, duration: duration)
+        }
+        activity = .happy
+        happyUntil = now + duration
+        currentSquash = 0.94
+        squashVelocity = 0
+        squashTarget = 1
+        animator.reset()
+        if bonus { effects.spawnSparkles(at: headPoint) }
+        else { effects.spawnHearts(at: headPoint) }
+    }
+
+    func endGameControl() {
+        guard isGameControlled else { return }
+        isGameControlled = false
+        gameTick = nil
+        gameCancel = nil
+        gamePlayback = nil
+        now = max(now, ProcessInfo.processInfo.systemUptime)
+        let center = CGPoint(x: origin.x + windowWidth / 2, y: origin.y + windowHeight / 2)
+        screen = NSScreen.screens.first(where: { $0.frame.contains(center) })
+            ?? NSScreen.main ?? NSScreen.screens.first ?? screen
+        floorY = screen.visibleFrame.minY
+        origin.y = floorY
+        pendingJumpAt = 0
+        stretchUntil = 0
+        currentSquash = 1
+        squashVelocity = 0
+        squashTarget = 1
+        isMousePressed = false
+        draggingStarted = false
+        dragSamples.removeAll()
+        blinkUntil = 0
+        happyUntil = 0
+        lastInteraction = now
+        idleActionScheduler.reset(at: now, interval: behavior.idleActionEvery)
+        blinkAt = now + random(in: behavior.blinkEvery)
+        nextSpeechAt = now + Self.firstSpeechDelay(speechConfig)
+        speech.hide()
+        effects.clear()
+        beginIdle(extraDelay: 0.8)
+        clampToScreen()
+        animator.reset()
+        applyWindowPosition()
+        renderFrame(force: true)
+    }
+
+    private func interruptGameControl() {
+        guard isGameControlled else { return }
+        let cancel = gameCancel
+        endGameControl()
+        cancel?()
+    }
+
+    func showGameMessage(_ line: String) {
+        guard !isGameControlled, !isHidden, speechConfig.enabled else { return }
+        speech.show(line: line, anchor: speechAnchor, screenFrame: screen.visibleFrame)
     }
 
     // MARK: - Settings
@@ -770,6 +908,7 @@ final class PetBrain: PetViewDelegate {
 
     func hidePet() {
         guard !isHidden else { return }
+        interruptGameControl()
         isHidden = true
         cancelIdleAction()
         isMousePressed = false
@@ -781,6 +920,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     func toggleSleep() {
+        interruptGameControl()
         lastInteraction = now
         cancelIdleAction()
         if activity == .sleeping {
@@ -791,6 +931,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     func playWithPet() {
+        interruptGameControl()
         lastInteraction = now
         cancelIdleAction()
         guard activity != .falling, activity != .dragging else { return }
@@ -806,13 +947,14 @@ final class PetBrain: PetViewDelegate {
     }
 
     func demoJump() {
+        interruptGameControl()
         startJumpPreparation()
     }
 
     /// Development aid: play a declared action without waiting for the random timer.
     @discardableResult
     func previewIdleAction(named name: String) -> Bool {
-        guard !isHidden, !isMousePressed, activity != .dragging, activity != .falling,
+        guard !isGameControlled, !isHidden, !isMousePressed, activity != .dragging, activity != .falling,
               pendingJumpAt == 0, let action = idleActions.first(where: { $0.animation == name }) else {
             return false
         }
@@ -828,7 +970,7 @@ final class PetBrain: PetViewDelegate {
 
     func changeScale(_ newScale: Int) {
         guard pack.scalePresets.contains(newScale), newScale != scale else { return }
-
+        interruptGameControl()
         let centerX = origin.x + windowWidth / 2
         let bottomY = origin.y
         scale = newScale
@@ -851,6 +993,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     func recenter() {
+        interruptGameControl()
         lastInteraction = now
         cancelIdleAction()
         let mouse = NSEvent.mouseLocation
@@ -881,6 +1024,7 @@ final class PetBrain: PetViewDelegate {
     // MARK: - PetViewDelegate
 
     func petView(_ view: PetView, mouseDown event: NSEvent) {
+        guard !isGameControlled else { return }
         let timestamp = ProcessInfo.processInfo.systemUptime
         now = max(now, timestamp)
         lastInteraction = timestamp
@@ -902,6 +1046,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     func petView(_ view: PetView, mouseDragged event: NSEvent) {
+        guard !isGameControlled else { return }
         let timestamp = ProcessInfo.processInfo.systemUptime
         let point = NSEvent.mouseLocation
 
@@ -934,6 +1079,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     func petView(_ view: PetView, mouseUp event: NSEvent) {
+        guard !isGameControlled else { return }
         let timestamp = ProcessInfo.processInfo.systemUptime
         now = max(now, timestamp)
         lastInteraction = timestamp
