@@ -13,6 +13,7 @@ let petsDirPath = argument(after: "--pets-dir")
 let snapshotPath = argument(after: "--snapshot-window")
 let petIDOverride = argument(after: "--pet")
 let demoMode = arguments.contains("--demo")
+let demoActionsMode = arguments.contains("--demo-actions")
 let settingsMode = arguments.contains("--settings")
 let settingsTestMode = arguments.contains("--settings-test")
 

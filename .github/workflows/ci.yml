@@ -19,6 +19,9 @@ jobs:
       - name: Build
         run: swift build -c release --product DeskPet
 
+      - name: Test animation scheduling and pack compatibility
+        run: swift test
+
       - name: Validate pet packs
         run: |
           set -euo pipefail

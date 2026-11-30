@@ -26,27 +26,36 @@ final class PetAnimator {
             stateStartedAt = now
         }
 
-        guard let animation = pack.animation(semantic.rawValue) ?? pack.idleAnimation,
-              !animation.frames.isEmpty else {
+        guard let animation = pack.animation(semantic.rawValue) ?? pack.idleAnimation else {
             return nil
         }
+        let looping = animation.loop ?? true
+        // Keep idle/walk in phase across a blink; entry animations start at frame 0.
+        let elapsed = looping && (semantic == .idle || semantic == .walk)
+            ? now : max(0, now - stateStartedAt)
+        return sample(animation, elapsed: elapsed, looping: looping)
+    }
 
-        let count = animation.frames.count
-        let fps = max(animation.fps, 0.01)
-        let elapsed = max(0, now - stateStartedAt)
-        let index: Int
-        if animation.loop ?? true {
-            // idle/walk keep a global phase so a blink doesn't reset the cycle;
-            // entry animations (happy, drag, sleep...) start at frame 0.
-            let clock = (semantic == .idle || semantic == .walk) ? now : elapsed
-            index = Int(clock * fps) % count
-        } else {
-            index = min(count - 1, max(0, Int(elapsed * fps)))
-        }
-        return animation.frames[index]
+    func framePath(at now: TimeInterval, playback: IdleActionPlayback) -> String? {
+        guard let animation = pack.animation(playback.animation) else { return nil }
+        return sample(animation, elapsed: max(0, now - playback.startedAt), looping: false)
     }
 
     func reset() {
         currentSemantic = nil
+    }
+
+    private func sample(
+        _ animation: PetManifest.AnimationSpec,
+        elapsed: TimeInterval,
+        looping: Bool
+    ) -> String? {
+        guard !animation.frames.isEmpty else { return nil }
+        let count = animation.frames.count
+        let position = elapsed * max(animation.fps, 0.01)
+        let index = looping
+            ? Int(position.truncatingRemainder(dividingBy: Double(count)))
+            : Int(min(Double(count - 1), position))
+        return animation.frames[max(0, index)]
     }
 }

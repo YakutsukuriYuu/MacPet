@@ -14,6 +14,7 @@ struct PetManifest: Codable {
     let canvas: CanvasSpec
     let rendering: RenderingSpec?
     let animations: [String: AnimationSpec]
+    let idleActions: [IdleActionSpec]?
     let anchors: AnchorsSpec?
     let behavior: BehaviorSpec?
     let effects: EffectsSpec?
@@ -30,6 +31,13 @@ struct PetManifest: Codable {
         let presets: [Int]?
         let mirrorForFacing: Bool?
         let squashStretch: Bool?
+        let proceduralMotion: Bool?
+    }
+
+    struct IdleActionSpec: Codable {
+        let animation: String
+        let weight: Double?
+        let cooldown: Double?
     }
 
     struct AnimationSpec: Codable {
@@ -90,6 +98,8 @@ struct PetManifest: Codable {
         let gravity: Double?
         let blinkEvery: RangeSpec?
         let blinkDuration: Double?
+        let idleActionsEnabled: Bool?
+        let idleActionEvery: RangeSpec?
     }
 
     struct EffectSpec: Codable {
@@ -185,6 +195,8 @@ struct ResolvedBehavior {
     var gravity: CGFloat = 2200
     var blinkEvery: ClosedRange<Double> = 2.5...6.5
     var blinkDuration: Double = 0.14
+    var idleActionsEnabled = true
+    var idleActionEvery: ClosedRange<Double> = 8...16
 }
 
 struct ResolvedEffect {
@@ -270,6 +282,23 @@ struct PetPack {
 
     var mirrorForFacing: Bool { manifest.rendering?.mirrorForFacing ?? true }
     var squashStretch: Bool { manifest.rendering?.squashStretch ?? true }
+    var proceduralMotion: Bool { manifest.rendering?.proceduralMotion ?? true }
+
+    var idleActions: [IdleAction] {
+        (manifest.idleActions ?? []).compactMap { spec in
+            guard let animation = animation(spec.animation), !animation.frames.isEmpty,
+                  animation.fps.isFinite, animation.fps > 0 else { return nil }
+            let weight = spec.weight ?? 1
+            let cooldown = spec.cooldown ?? 30
+            guard weight.isFinite, weight > 0, cooldown.isFinite, cooldown >= 0 else { return nil }
+            return IdleAction(
+                animation: spec.animation,
+                weight: weight,
+                cooldown: cooldown,
+                duration: Double(animation.frames.count) / animation.fps
+            )
+        }
+    }
 
     var anchors: ResolvedAnchors {
         var resolved = ResolvedAnchors()
@@ -354,6 +383,11 @@ struct PetPack {
         }
         if let value = spec.blinkDuration, value > 0 {
             resolved.blinkDuration = value
+        }
+        if let enabled = spec.idleActionsEnabled { resolved.idleActionsEnabled = enabled }
+        if let range = spec.idleActionEvery {
+            let values = range.clampedRange
+            resolved.idleActionEvery = max(1, values.lowerBound)...max(1, values.upperBound)
         }
         return resolved
     }
@@ -463,9 +497,33 @@ enum PetPackLoader {
         if let presets = manifest.rendering?.presets, presets.contains(where: { $0 <= 0 }) {
             issues.append(PetIssue(severity: .warning, message: "rendering.presets 中的非正数会被忽略"))
         }
-        let knownAnimations: Set<String> = ["idle", "blink", "walk", "sleep", "drag", "fall", "happy"]
+        let semanticAnimations: Set<String> = ["idle", "blink", "walk", "sleep", "drag", "fall", "happy"]
+        let actions = manifest.idleActions ?? []
+        let knownAnimations = semanticAnimations.union(actions.map(\.animation))
         for key in manifest.animations.keys where !knownAnimations.contains(key) {
-            issues.append(PetIssue(severity: .warning, message: "未知动画名 \(key)，引擎会忽略它"))
+            issues.append(PetIssue(severity: .warning, message: "未知动画名 \(key)，请在 idleActions 中声明以供播放"))
+        }
+        var actionNames = Set<String>()
+        for action in actions {
+            if semanticAnimations.contains(action.animation) {
+                issues.append(PetIssue(severity: .error, message: "idleActions 不能引用核心动画 \(action.animation)"))
+            }
+            if !actionNames.insert(action.animation).inserted {
+                issues.append(PetIssue(severity: .error, message: "idleActions 重复引用 \(action.animation)"))
+            }
+            if manifest.animations[action.animation] == nil {
+                issues.append(PetIssue(severity: .error, message: "idleActions 引用了不存在的动画 \(action.animation)"))
+            }
+            if let weight = action.weight, !weight.isFinite || weight <= 0 {
+                issues.append(PetIssue(severity: .error, message: "idleActions.\(action.animation).weight 必须大于 0"))
+            }
+            if let cooldown = action.cooldown, !cooldown.isFinite || cooldown < 0 {
+                issues.append(PetIssue(severity: .error, message: "idleActions.\(action.animation).cooldown 不能为负数"))
+            }
+        }
+        if let every = manifest.behavior?.idleActionEvery,
+           !every.min.isFinite || !every.max.isFinite || every.min <= 0 || every.max <= 0 {
+            issues.append(PetIssue(severity: .error, message: "behavior.idleActionEvery 必须为正数范围"))
         }
 
         guard let idle = manifest.animations["idle"], !idle.frames.isEmpty else {
@@ -568,7 +626,7 @@ enum PetPackLoader {
             }
         }
 
-        for name in ["walk", "sleep", "drag", "fall", "happy", "blink"] where manifest.animations[name] == nil {
+        for name in ["walk", "sleep", "drag", "fall", "happy"] where manifest.animations[name] == nil {
             issues.append(PetIssue(severity: .warning, message: "缺少 \(name) 动画，将回退到 idle"))
         }
 

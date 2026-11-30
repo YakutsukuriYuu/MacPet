@@ -8,9 +8,10 @@ final class GroundShadow {
     private var style = ResolvedShadow()
 
     init() {
-        let size = NSSize(width: 280, height: 60)
+        let size = NSSize(width: 1, height: 1)
         panel = ShadowWindow(size: size)
         view = ShadowView(frame: NSRect(origin: .zero, size: size))
+        view.autoresizingMask = [.width, .height]
         view.shadowImage = Self.makeShadowImage(width: 256, height: 96)
         panel.contentView = view
         panel.orderOut(nil)
@@ -40,18 +41,29 @@ final class GroundShadow {
         let reference = 220.0 + CGFloat(scale) * 10
         let closeness = max(0, min(1, 1 - lift / reference))
 
-        let targetWidth = CGFloat(20 * scale) * (0.58 + 0.42 * closeness)
-        let targetHeight = CGFloat(4 * scale) * (0.60 + 0.40 * closeness)
-        let targetAlpha = 0.22 + 0.40 * closeness
+        let targetWidth = CGFloat(style.width) * CGFloat(scale) * (0.58 + 0.42 * closeness)
+        let targetHeight = CGFloat(style.height) * CGFloat(scale) * (0.60 + 0.40 * closeness)
+        // Keep the original fade ratio, with the configured opacity at ground level.
+        let targetAlpha = CGFloat(style.opacity) * ((0.22 + 0.40 * closeness) / 0.62)
 
-        let frame = NSRect(x: centerX - 140, y: floorY - 4, width: 280, height: 60)
+        let padding = ShadowView.padding
+        let size = NSSize(
+            width: ceil(targetWidth) + 2 * padding,
+            height: ceil(targetHeight) + 2 * padding
+        )
+        let frame = NSRect(
+            x: centerX - size.width / 2,
+            y: floorY - padding,
+            width: size.width,
+            height: size.height
+        )
         if panel.frame != frame {
             panel.setFrame(frame, display: false)
         }
 
-        if abs(view.shadowWidth - targetWidth) > 0.4
-            || abs(view.shadowHeight - targetHeight) > 0.4
-            || abs(view.intensity - targetAlpha) > 0.01 {
+        if view.shadowWidth != targetWidth
+            || view.shadowHeight != targetHeight
+            || view.intensity != targetAlpha {
             view.shadowWidth = targetWidth
             view.shadowHeight = targetHeight
             view.intensity = targetAlpha
@@ -104,6 +116,8 @@ final class GroundShadow {
 }
 
 private final class ShadowView: NSView {
+    static let padding: CGFloat = 4
+
     var shadowImage: CGImage?
     var shadowWidth: CGFloat = 100
     var shadowHeight: CGFloat = 24
@@ -115,7 +129,7 @@ private final class ShadowView: NSView {
         guard let shadowImage, let context = NSGraphicsContext.current?.cgContext else { return }
         let rect = CGRect(
             x: (bounds.width - shadowWidth) / 2,
-            y: 4,
+            y: Self.padding,
             width: shadowWidth,
             height: shadowHeight
         )

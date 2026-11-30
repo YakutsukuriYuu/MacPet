@@ -3,7 +3,7 @@
   "id": "orange-cat",
   "name": "像素橘猫",
   "author": "DeskPet",
-  "description": "引擎自带的示例角色：会走会睡、可拖拽抛掷的像素橘猫。",
+  "description": "大头卷尾的暖橘猫：会散步、团睡、舔毛、伸懒腰、张望和打哈欠。",
   "canvas": {
     "width": 32,
     "height": 36
@@ -16,65 +16,250 @@
       5
     ],
     "mirrorForFacing": true,
-    "squashStretch": true
+    "squashStretch": false,
+    "proceduralMotion": false
   },
   "animations": {
     "idle": {
       "frames": [
-        "frames/idle1.png",
-        "frames/idle2.png",
-        "frames/idle3.png"
+        "frames/idle_01.png",
+        "frames/idle_01.png",
+        "frames/idle_01.png",
+        "frames/idle_01.png",
+        "frames/idle_01.png",
+        "frames/idle_02.png",
+        "frames/idle_02.png",
+        "frames/idle_02.png",
+        "frames/idle_02.png",
+        "frames/idle_03.png",
+        "frames/idle_03.png",
+        "frames/idle_03.png",
+        "frames/idle_04.png",
+        "frames/idle_04.png",
+        "frames/idle_04.png",
+        "frames/idle_04.png",
+        "frames/idle_05.png",
+        "frames/idle_06.png",
+        "frames/idle_06.png",
+        "frames/idle_06.png",
+        "frames/idle_01.png",
+        "frames/idle_01.png",
+        "frames/idle_01.png",
+        "frames/idle_01.png"
       ],
-      "fps": 0.6,
+      "fps": 4,
       "loop": true
     },
     "blink": {
       "frames": [
-        "frames/blink.png"
+        "frames/blink_01.png",
+        "frames/blink_02.png",
+        "frames/blink_02.png",
+        "frames/blink_03.png"
       ],
-      "fps": 8,
+      "fps": 12,
       "loop": false
     },
     "walk": {
       "frames": [
-        "frames/walk0.png",
-        "frames/walk1.png",
-        "frames/walk2.png",
-        "frames/walk3.png"
+        "frames/walk_01.png",
+        "frames/walk_02.png",
+        "frames/walk_03.png",
+        "frames/walk_04.png",
+        "frames/walk_05.png",
+        "frames/walk_06.png",
+        "frames/walk_07.png",
+        "frames/walk_08.png"
       ],
-      "fps": 8,
+      "fps": 10,
       "loop": true
     },
     "sleep": {
       "frames": [
-        "frames/sleep1.png",
-        "frames/sleep2.png"
+        "frames/sleep_01.png",
+        "frames/sleep_01.png",
+        "frames/sleep_01.png",
+        "frames/sleep_01.png",
+        "frames/sleep_02.png",
+        "frames/sleep_02.png",
+        "frames/sleep_02.png",
+        "frames/sleep_03.png",
+        "frames/sleep_03.png",
+        "frames/sleep_03.png",
+        "frames/sleep_03.png",
+        "frames/sleep_04.png",
+        "frames/sleep_04.png",
+        "frames/sleep_04.png"
       ],
-      "fps": 0.67,
+      "fps": 2,
       "loop": true
     },
     "happy": {
       "frames": [
-        "frames/happy1.png",
-        "frames/happy2.png"
+        "frames/happy_01.png",
+        "frames/happy_02.png",
+        "frames/happy_03.png",
+        "frames/happy_03.png",
+        "frames/happy_04.png",
+        "frames/happy_04.png",
+        "frames/happy_05.png",
+        "frames/happy_05.png",
+        "frames/happy_06.png",
+        "frames/happy_06.png"
       ],
       "fps": 8,
-      "loop": true
+      "loop": false
     },
     "drag": {
       "frames": [
-        "frames/drag1.png",
-        "frames/drag2.png"
+        "frames/drag_01.png",
+        "frames/drag_02.png",
+        "frames/drag_02.png",
+        "frames/drag_03.png",
+        "frames/drag_02.png",
+        "frames/drag_02.png"
       ],
-      "fps": 6,
+      "fps": 5,
       "loop": true
     },
     "fall": {
       "frames": [
-        "frames/fall.png"
+        "frames/fall_01.png",
+        "frames/fall_02.png",
+        "frames/fall_03.png",
+        "frames/fall_02.png"
       ],
-      "fps": 1,
+      "fps": 7,
       "loop": true
+    },
+    "groom": {
+      "frames": [
+        "frames/groom_01.png",
+        "frames/groom_01.png",
+        "frames/groom_01.png",
+        "frames/groom_02.png",
+        "frames/groom_02.png",
+        "frames/groom_03.png",
+        "frames/groom_03.png",
+        "frames/groom_03.png",
+        "frames/groom_04.png",
+        "frames/groom_04.png",
+        "frames/groom_03.png",
+        "frames/groom_03.png",
+        "frames/groom_05.png",
+        "frames/groom_05.png",
+        "frames/groom_05.png",
+        "frames/groom_06.png",
+        "frames/groom_06.png",
+        "frames/groom_05.png",
+        "frames/groom_05.png",
+        "frames/groom_07.png",
+        "frames/groom_07.png",
+        "frames/groom_07.png",
+        "frames/groom_08.png",
+        "frames/groom_08.png",
+        "frames/groom_08.png",
+        "frames/groom_08.png"
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "stretch": {
+      "frames": [
+        "frames/stretch_01.png",
+        "frames/stretch_01.png",
+        "frames/stretch_01.png",
+        "frames/stretch_02.png",
+        "frames/stretch_02.png",
+        "frames/stretch_02.png",
+        "frames/stretch_03.png",
+        "frames/stretch_03.png",
+        "frames/stretch_04.png",
+        "frames/stretch_04.png",
+        "frames/stretch_04.png",
+        "frames/stretch_05.png",
+        "frames/stretch_05.png",
+        "frames/stretch_05.png",
+        "frames/stretch_05.png",
+        "frames/stretch_05.png",
+        "frames/stretch_04.png",
+        "frames/stretch_04.png",
+        "frames/stretch_06.png",
+        "frames/stretch_06.png",
+        "frames/stretch_07.png",
+        "frames/stretch_07.png",
+        "frames/stretch_07.png",
+        "frames/stretch_08.png",
+        "frames/stretch_08.png",
+        "frames/stretch_08.png",
+        "frames/stretch_08.png"
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "look": {
+      "frames": [
+        "frames/look_01.png",
+        "frames/look_01.png",
+        "frames/look_01.png",
+        "frames/look_02.png",
+        "frames/look_02.png",
+        "frames/look_03.png",
+        "frames/look_03.png",
+        "frames/look_03.png",
+        "frames/look_03.png",
+        "frames/look_03.png",
+        "frames/look_04.png",
+        "frames/look_04.png",
+        "frames/look_04.png",
+        "frames/look_05.png",
+        "frames/look_05.png",
+        "frames/look_05.png",
+        "frames/look_05.png",
+        "frames/look_06.png",
+        "frames/look_06.png",
+        "frames/look_06.png",
+        "frames/look_06.png",
+        "frames/look_07.png",
+        "frames/look_07.png",
+        "frames/look_08.png",
+        "frames/look_08.png",
+        "frames/look_08.png",
+        "frames/look_08.png"
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "yawn": {
+      "frames": [
+        "frames/yawn_01.png",
+        "frames/yawn_01.png",
+        "frames/yawn_01.png",
+        "frames/yawn_02.png",
+        "frames/yawn_02.png",
+        "frames/yawn_02.png",
+        "frames/yawn_03.png",
+        "frames/yawn_03.png",
+        "frames/yawn_04.png",
+        "frames/yawn_04.png",
+        "frames/yawn_04.png",
+        "frames/yawn_05.png",
+        "frames/yawn_05.png",
+        "frames/yawn_05.png",
+        "frames/yawn_05.png",
+        "frames/yawn_06.png",
+        "frames/yawn_06.png",
+        "frames/yawn_06.png",
+        "frames/yawn_07.png",
+        "frames/yawn_07.png",
+        "frames/yawn_07.png",
+        "frames/yawn_08.png",
+        "frames/yawn_08.png",
+        "frames/yawn_08.png",
+        "frames/yawn_08.png"
+      ],
+      "fps": 8,
+      "loop": false
     }
   },
   "behavior": {
@@ -89,14 +274,19 @@
     },
     "sleepAfter": 90,
     "autoSleep": true,
-    "happyDuration": 0.95,
+    "happyDuration": 1.25,
     "jumpVelocity": 560,
     "gravity": 2200,
     "blinkEvery": {
       "min": 2.5,
       "max": 6.5
     },
-    "blinkDuration": 0.14
+    "blinkDuration": 0.3333333333333333,
+    "idleActionsEnabled": true,
+    "idleActionEvery": {
+      "min": 8,
+      "max": 16
+    }
   },
   "effects": {
     "hearts": {
@@ -166,6 +356,40 @@
       "drag": [
         "哇啊啊——",
         "放我下来！"
+      ]
+    }
+  },
+  "idleActions": [
+    {
+      "animation": "groom",
+      "weight": 2,
+      "cooldown": 28
+    },
+    {
+      "animation": "stretch",
+      "weight": 1,
+      "cooldown": 35
+    },
+    {
+      "animation": "look",
+      "weight": 2,
+      "cooldown": 20
+    },
+    {
+      "animation": "yawn",
+      "weight": 1,
+      "cooldown": 40
+    }
+  ],
+  "games": {
+    "catchSnacks": {
+      "snackImage": "games/snack.png",
+      "bonusImage": "games/bonus.png",
+      "catchAnimation": "happy",
+      "finishLines": [
+        "吃饱啦，喵～",
+        "小鱼干大丰收！",
+        "下次还要一起接！"
       ]
     }
   }

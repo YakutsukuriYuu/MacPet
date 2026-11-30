@@ -16,54 +16,108 @@
       6
     ],
     "mirrorForFacing": true,
-    "squashStretch": true
+    "squashStretch": true,
+    "proceduralMotion": false
   },
   "animations": {
     "idle": {
       "frames": [
+        "frames/idle0.png",
         "frames/idle1.png",
-        "frames/idle2.png"
+        "frames/idle2.png",
+        "frames/idle3.png",
+        "frames/idle4.png",
+        "frames/idle5.png"
       ],
-      "fps": 1.2,
+      "fps": 3.0,
       "loop": true
+    },
+    "blink": {
+      "frames": [
+        "frames/blink0.png",
+        "frames/blink1.png"
+      ],
+      "fps": 14.0,
+      "loop": false
     },
     "walk": {
       "frames": [
         "frames/walk0.png",
         "frames/walk1.png",
         "frames/walk2.png",
-        "frames/walk3.png"
+        "frames/walk3.png",
+        "frames/walk4.png",
+        "frames/walk5.png"
       ],
-      "fps": 8,
+      "fps": 8.0,
       "loop": true
     },
     "sleep": {
       "frames": [
-        "frames/sleep.png"
+        "frames/sleep0.png",
+        "frames/sleep1.png",
+        "frames/sleep2.png",
+        "frames/sleep3.png"
       ],
-      "fps": 0.8,
+      "fps": 1.25,
       "loop": true
     },
     "happy": {
       "frames": [
-        "frames/happy.png"
+        "frames/happy0.png",
+        "frames/happy1.png",
+        "frames/happy2.png",
+        "frames/happy3.png",
+        "frames/happy4.png",
+        "frames/happy5.png"
       ],
-      "fps": 4,
-      "loop": true
+      "fps": 6.666666666666666,
+      "loop": false
     },
     "drag": {
       "frames": [
-        "frames/drag.png"
+        "frames/drag0.png",
+        "frames/drag1.png",
+        "frames/drag2.png"
       ],
-      "fps": 4,
+      "fps": 4.0,
       "loop": true
     },
     "fall": {
       "frames": [
-        "frames/fall.png"
+        "frames/fall0.png",
+        "frames/fall1.png"
       ],
-      "fps": 4,
+      "fps": 5.0,
       "loop": true
+    },
+    "sway": {
+      "frames": [
+        "frames/sway0.png",
+        "frames/sway1.png",
+        "frames/sway2.png",
+        "frames/sway3.png",
+        "frames/sway4.png",
+        "frames/sway5.png",
+        "frames/sway6.png",
+        "frames/sway7.png"
+      ],
+      "fps": 6.0,
+      "loop": false
+    },
+    "puff": {
+      "frames": [
+        "frames/puff0.png",
+        "frames/puff1.png",
+        "frames/puff2.png",
+        "frames/puff3.png",
+        "frames/puff4.png",
+        "frames/puff5.png",
+        "frames/puff6.png",
+        "frames/puff7.png"
+      ],
+      "fps": 6.5,
+      "loop": false
     }
   },
   "behavior": {
@@ -85,8 +139,25 @@
       "min": 2.5,
       "max": 6.5
     },
-    "blinkDuration": 0.14
+    "blinkDuration": 0.14,
+    "idleActionsEnabled": true,
+    "idleActionEvery": {
+      "min": 8,
+      "max": 16
+    }
   },
+  "idleActions": [
+    {
+      "animation": "sway",
+      "weight": 2,
+      "cooldown": 22
+    },
+    {
+      "animation": "puff",
+      "weight": 1,
+      "cooldown": 30
+    }
+  ],
   "effects": {
     "hearts": {
       "enabled": true,
@@ -120,7 +191,7 @@
   "anchors": {
     "speech": [
       0.5,
-      0.78
+      0.96
     ]
   },
   "speech": {
@@ -156,6 +227,18 @@
       "drag": [
         "要变形了！",
         "轻一点…"
+      ]
+    }
+  },
+  "games": {
+    "catchSnacks": {
+      "snackImage": "games/snack.png",
+      "bonusImage": "games/bonus.png",
+      "catchAnimation": "happy",
+      "finishLines": [
+        "能量满满，咕噜～",
+        "金色能量真好吃！",
+        "再一起接一轮吧！"
       ]
     }
   }

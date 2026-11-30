@@ -81,6 +81,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        if demoActionsMode {
+            var delay: TimeInterval = 1
+            for action in initial.idleActions {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    brain.previewIdleAction(named: action.animation)
+                }
+                delay += action.duration + 1.2
+            }
+        }
+
         if demoMode {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 brain.playWithPet()

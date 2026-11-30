@@ -7,6 +7,7 @@ struct SettingsDraft: Equatable {
     var autoSleep: Bool
     var sleepAfter: Double
     var jumpVelocity: Double
+    var idleActionsEnabled: Bool
     var speechEnabled: Bool
     var speechIntervalMin: Double
     var speechIntervalMax: Double
@@ -28,6 +29,7 @@ final class SettingsModel: ObservableObject {
         autoSleep: true,
         sleepAfter: 90,
         jumpVelocity: 560,
+        idleActionsEnabled: true,
         speechEnabled: false,
         speechIntervalMin: 45,
         speechIntervalMax: 110,
@@ -44,6 +46,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var petName = ""
     @Published private(set) var scalePresets: [Int] = []
     @Published private(set) var isHidden = false
+    @Published private(set) var idleActionCount = 0
 
     var onClose: (() -> Void)?
 
@@ -69,6 +72,7 @@ final class SettingsModel: ObservableObject {
         petName = snapshot.petName
         scalePresets = snapshot.scalePresets
         isHidden = snapshot.isHidden
+        idleActionCount = snapshot.idleActionCount
 
         let newDraft = SettingsDraft(
             scale: snapshot.scale,
@@ -76,6 +80,7 @@ final class SettingsModel: ObservableObject {
             autoSleep: snapshot.behavior.sleepAfter != nil,
             sleepAfter: snapshot.behavior.sleepAfter ?? 90,
             jumpVelocity: Double(snapshot.behavior.jumpVelocity),
+            idleActionsEnabled: snapshot.behavior.idleActionsEnabled,
             speechEnabled: snapshot.speech.enabled,
             speechIntervalMin: snapshot.speech.every.lowerBound,
             speechIntervalMax: snapshot.speech.every.upperBound,
@@ -118,7 +123,8 @@ final class SettingsModel: ObservableObject {
                 walkSpeed: draft.walkSpeed,
                 autoSleep: draft.autoSleep,
                 sleepAfter: draft.autoSleep ? draft.sleepAfter : nil,
-                jumpVelocity: draft.jumpVelocity
+                jumpVelocity: draft.jumpVelocity,
+                idleActionsEnabled: draft.idleActionsEnabled
             ),
             effects: EffectsOverrides(
                 hearts: draft.hearts,

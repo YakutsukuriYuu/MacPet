@@ -15,6 +15,8 @@ final class PetBrain: PetViewDelegate {
     private var pack: PetPack
     private var assets: PetAssets
     private var animator: PetAnimator
+    private var idleActions: [IdleAction]
+    private var idleActionScheduler = IdleActionScheduler()
     private var behavior: ResolvedBehavior
     private var anchors: ResolvedAnchors
     private var speechConfig: ResolvedSpeech
@@ -70,6 +72,7 @@ final class PetBrain: PetViewDelegate {
     private var grabOffset: CGPoint = .zero
     private var pressActivity: Activity = .idle
     private var draggingStarted = false
+    private var isMousePressed = false
     private var dragSamples: [(time: TimeInterval, point: CGPoint)] = []
 
     var isSleeping: Bool { activity == .sleeping }
@@ -140,6 +143,7 @@ final class PetBrain: PetViewDelegate {
         self.pack = pack
         self.assets = PetAssets(pack: pack)
         self.animator = PetAnimator(pack: pack)
+        self.idleActions = pack.idleActions
         let overrides = Prefs.overrides(for: pack.id)
         self.overrides = overrides
         self.behavior = pack.behavior.applying(overrides.behavior)
@@ -171,6 +175,7 @@ final class PetBrain: PetViewDelegate {
         blinkAt = timestamp + random(in: behavior.blinkEvery)
         nextZzzAt = timestamp
         nextSpeechAt = timestamp + Self.firstSpeechDelay(speechConfig)
+        idleActionScheduler.reset(at: timestamp, interval: behavior.idleActionEvery)
 
         clampToScreen()
         window.setFrame(
@@ -254,20 +259,37 @@ final class PetBrain: PetViewDelegate {
             }
         }
 
+        if isMousePressed, activity != .dragging { return }
+
         switch activity {
         case .idle:
             if let sleepAfter = behavior.sleepAfter, now - lastInteraction > sleepAfter {
                 sleep()
                 break
             }
+            let wasPerformingAction = idleActionScheduler.playback != nil
+            let canStart = behavior.idleActionsEnabled && !isHidden
+                && !idleActions.isEmpty && origin.y <= floorY + 1
+                && now - lastInteraction >= 2 && now >= blinkUntil
+            if idleActionScheduler.update(
+                at: now,
+                actions: idleActions,
+                interval: behavior.idleActionEvery,
+                canStart: canStart
+            ) != nil {
+                break
+            }
+            if wasPerformingAction {
+                nextIdleDecision = now + random(in: behavior.idleDelay)
+                blinkAt = now + random(in: behavior.blinkEvery)
+            }
             if now >= nextIdleDecision {
-                decideIdleAction()
+                decideNextActivity()
                 break
             }
             maybeBlink()
         case .walking:
             walk(dt: dt)
-            maybeBlink()
         case .sleeping:
             break
         case .happy:
@@ -337,7 +359,11 @@ final class PetBrain: PetViewDelegate {
         }
     }
 
-    private func decideIdleAction() {
+    private func cancelIdleAction() {
+        idleActionScheduler.cancel(at: now, interval: behavior.idleActionEvery)
+    }
+
+    private func decideNextActivity() {
         if Double.random(in: 0..<1) < 0.55 {
             startWalking()
         } else {
@@ -430,6 +456,8 @@ final class PetBrain: PetViewDelegate {
 
     private func sleep() {
         guard activity != .sleeping else { return }
+        cancelIdleAction()
+        pendingJumpAt = 0
         activity = .sleeping
         velocity = .zero
         squashTarget = 1
@@ -441,6 +469,7 @@ final class PetBrain: PetViewDelegate {
         guard activity == .sleeping else { return }
         activity = .idle
         lastInteraction = now
+        cancelIdleAction()
         nextIdleDecision = now + 1.5
         blinkAt = now + 2.0
         effects.clear()
@@ -449,6 +478,7 @@ final class PetBrain: PetViewDelegate {
 
     private func react(clickCount: Int) {
         lastInteraction = now
+        cancelIdleAction()
 
         if clickCount >= 2 {
             startJumpPreparation()
@@ -468,6 +498,7 @@ final class PetBrain: PetViewDelegate {
 
     private func startJumpPreparation() {
         guard activity != .falling, activity != .dragging, pendingJumpAt == 0 else { return }
+        cancelIdleAction()
         if activity == .sleeping { wake() }
         if activity == .walking { beginIdle(extraDelay: 0.2) }
         activity = .idle
@@ -513,6 +544,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func bobOffset() -> CGFloat {
+        guard pack.proceduralMotion, idleActionScheduler.playback == nil else { return 0 }
         switch activity {
         case .walking:
             return CGFloat(abs(sin(now * 12.0))) * 2.5
@@ -528,7 +560,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func horizontalBob() -> CGFloat {
-        guard activity == .walking else { return 0 }
+        guard pack.proceduralMotion, activity == .walking else { return 0 }
         return CGFloat(sin(now * 12.0)) * 1.5
     }
 
@@ -551,7 +583,7 @@ final class PetBrain: PetViewDelegate {
 
     private func desiredSemantic() -> PetAnimator.Semantic {
         if now < blinkUntil,
-           activity == .idle || activity == .walking,
+           activity == .idle, idleActionScheduler.playback == nil,
            pack.animation("blink") != nil {
             return .blink
         }
@@ -566,8 +598,13 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func renderFrame(force: Bool = false) {
-        let semantic = desiredSemantic()
-        guard let path = animator.framePath(at: now, semantic: semantic) else { return }
+        let path: String?
+        if activity == .idle, let playback = idleActionScheduler.playback {
+            path = animator.framePath(at: now, playback: playback)
+        } else {
+            path = animator.framePath(at: now, semantic: desiredSemantic())
+        }
+        guard let path else { return }
 
         let backing = max(1, Int(window.backingScaleFactor.rounded()))
         let pixelScale = scale * backing
@@ -606,6 +643,7 @@ final class PetBrain: PetViewDelegate {
         pack = newPack
         assets = PetAssets(pack: newPack)
         animator = PetAnimator(pack: newPack)
+        idleActions = newPack.idleActions
         let newOverrides = Prefs.overrides(for: newPack.id)
         overrides = newOverrides
         behavior = newPack.behavior.applying(newOverrides.behavior)
@@ -645,6 +683,10 @@ final class PetBrain: PetViewDelegate {
         blinkUntil = 0
         blinkAt = now + random(in: behavior.blinkEvery)
         nextIdleDecision = now + random(in: behavior.idleDelay)
+        idleActionScheduler.reset(at: now, interval: behavior.idleActionEvery)
+        lastInteraction = now
+        isMousePressed = false
+        draggingStarted = false
         currentFramePath = ""
         currentSquashPercent = 0
 
@@ -665,6 +707,7 @@ final class PetBrain: PetViewDelegate {
             effects: effectsStyle,
             speech: speechConfig,
             shadow: shadowStyle,
+            idleActionCount: idleActions.count,
             isHidden: isHidden
         )
     }
@@ -677,6 +720,7 @@ final class PetBrain: PetViewDelegate {
         speechConfig = pack.speech.applying(newValue.speech)
         effectsStyle = pack.effects.applying(newValue.effects)
         shadowStyle = pack.shadow.applying(newValue.shadow)
+        if !behavior.idleActionsEnabled { cancelIdleAction() }
 
         effects.configure(style: effectsStyle)
         groundShadow.configure(style: shadowStyle)
@@ -693,6 +737,7 @@ final class PetBrain: PetViewDelegate {
         speechConfig = pack.speech
         effectsStyle = pack.effects
         shadowStyle = pack.shadow
+        cancelIdleAction()
 
         effects.configure(style: effectsStyle)
         groundShadow.configure(style: shadowStyle)
@@ -714,6 +759,7 @@ final class PetBrain: PetViewDelegate {
         guard isHidden else { return }
         isHidden = false
         lastInteraction = now
+        cancelIdleAction()
         nextIdleDecision = now + 2.0
         clampToScreen()
         applyWindowPosition()
@@ -725,6 +771,8 @@ final class PetBrain: PetViewDelegate {
     func hidePet() {
         guard !isHidden else { return }
         isHidden = true
+        cancelIdleAction()
+        isMousePressed = false
         window.orderOut(nil)
         effects.setVisible(false)
         groundShadow.hide()
@@ -734,6 +782,7 @@ final class PetBrain: PetViewDelegate {
 
     func toggleSleep() {
         lastInteraction = now
+        cancelIdleAction()
         if activity == .sleeping {
             wake()
         } else {
@@ -743,6 +792,7 @@ final class PetBrain: PetViewDelegate {
 
     func playWithPet() {
         lastInteraction = now
+        cancelIdleAction()
         guard activity != .falling, activity != .dragging else { return }
         if activity == .sleeping { wake() }
         if activity == .walking { beginIdle(extraDelay: 0.2) }
@@ -759,6 +809,23 @@ final class PetBrain: PetViewDelegate {
         startJumpPreparation()
     }
 
+    /// Development aid: play a declared action without waiting for the random timer.
+    @discardableResult
+    func previewIdleAction(named name: String) -> Bool {
+        guard !isHidden, !isMousePressed, activity != .dragging, activity != .falling,
+              pendingJumpAt == 0, let action = idleActions.first(where: { $0.animation == name }) else {
+            return false
+        }
+        now = max(now, ProcessInfo.processInfo.systemUptime)
+        if activity == .sleeping { wake() }
+        beginIdle(extraDelay: action.duration)
+        lastInteraction = now
+        blinkUntil = 0
+        idleActionScheduler.start(action, at: now)
+        renderFrame(force: true)
+        return true
+    }
+
     func changeScale(_ newScale: Int) {
         guard pack.scalePresets.contains(newScale), newScale != scale else { return }
 
@@ -766,7 +833,7 @@ final class PetBrain: PetViewDelegate {
         let bottomY = origin.y
         scale = newScale
         Prefs.setScale(newScale, for: pack.id)
-        effects.setScale(newScale)
+        effects.setScale(scale)
 
         let size = NSSize(width: windowWidth, height: windowHeight)
         window.setFrame(
@@ -785,6 +852,7 @@ final class PetBrain: PetViewDelegate {
 
     func recenter() {
         lastInteraction = now
+        cancelIdleAction()
         let mouse = NSEvent.mouseLocation
         let target = NSScreen.screens.first(where: { $0.frame.contains(mouse) })
             ?? NSScreen.main
@@ -816,6 +884,8 @@ final class PetBrain: PetViewDelegate {
         let timestamp = ProcessInfo.processInfo.systemUptime
         now = max(now, timestamp)
         lastInteraction = timestamp
+        isMousePressed = true
+        cancelIdleAction()
 
         pressActivity = activity
         if activity == .sleeping {
@@ -867,6 +937,7 @@ final class PetBrain: PetViewDelegate {
         let timestamp = ProcessInfo.processInfo.systemUptime
         now = max(now, timestamp)
         lastInteraction = timestamp
+        isMousePressed = false
 
         if draggingStarted {
             activity = .falling
@@ -885,6 +956,11 @@ final class PetBrain: PetViewDelegate {
 
     func petView(_ view: PetView, rightMouseDown event: NSEvent) {
         guard let menu = contextMenuProvider?() else { return }
+        now = max(now, ProcessInfo.processInfo.systemUptime)
+        lastInteraction = now
+        cancelIdleAction()
+        isMousePressed = true
+        defer { isMousePressed = false }
         let point = view.convert(event.locationInWindow, from: nil)
         menu.popUp(positioning: nil, at: point, in: view)
     }

@@ -7,6 +7,7 @@ struct BehaviorOverrides: Codable, Equatable {
     var autoSleep: Bool?
     var sleepAfter: Double?
     var jumpVelocity: Double?
+    var idleActionsEnabled: Bool?
 }
 
 struct EffectsOverrides: Codable, Equatable {
@@ -51,6 +52,7 @@ struct PetSettingsSnapshot {
     let effects: ResolvedEffects
     let speech: ResolvedSpeech
     let shadow: ResolvedShadow
+    let idleActionCount: Int
     let isHidden: Bool
 }
 
@@ -67,6 +69,7 @@ extension ResolvedBehavior {
         if let value = overrides.jumpVelocity, value > 0 {
             result.jumpVelocity = CGFloat(value)
         }
+        if let enabled = overrides.idleActionsEnabled { result.idleActionsEnabled = enabled }
 
         if let autoSleep = overrides.autoSleep {
             if autoSleep {

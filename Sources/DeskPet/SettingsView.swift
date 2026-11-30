@@ -40,6 +40,11 @@ struct SettingsView: View {
 
                 section("行为") {
                     sliderRow("走路速度", keyPath: \.walkSpeed, range: 20...120, suffix: " pt/s")
+                    Toggle("日常小动作", isOn: binding(\.idleActionsEnabled))
+                        .disabled(model.idleActionCount == 0)
+                    Text(model.idleActionCount > 0 ? "闲下来时，偶尔播放角色的专属动作。" : "当前角色包没有配置日常动作。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Toggle("自动睡觉", isOn: binding(\.autoSleep))
                     if model.draft.autoSleep {
                         sliderRow("多久后睡", keyPath: \.sleepAfter, range: 30...300, suffix: " 秒")
