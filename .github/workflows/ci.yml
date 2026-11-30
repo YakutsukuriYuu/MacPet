@@ -11,7 +11,7 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Show toolchain
         run: swift --version
@@ -33,7 +33,7 @@ jobs:
           DESKPET_BINARY="$BIN" VERSION=0.0.0 BUILD_NUMBER="$GITHUB_RUN_NUMBER" ./build.sh
 
       - name: Upload app artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: MacPet-app
           path: build/MacPet.app
