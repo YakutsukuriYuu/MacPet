@@ -5,6 +5,7 @@ struct PetGameContext {
     let pack: PetPack
     let screenNumber: UInt32
     let screenFrame: CGRect
+    let arenaFrame: CGRect
     let petFrame: CGRect
     let scale: Int
 }

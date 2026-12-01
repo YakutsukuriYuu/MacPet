@@ -207,13 +207,14 @@ final class CatchSnacksHUDView: NSView {
         needsDisplay = true
     }
 
-    func showResult(score: Int, best: Int, bestCombo: Int, isNewBest: Bool) {
+    func showResult(score: Int, best: Int, bestCombo: Int, isNewBest: Bool,
+                    coins: Int = 0, completed: Bool = true) {
         showingResult = true
         countdownVisible = false
-        titleLabel.stringValue = "本局结束"
-        timeLabel.stringValue = isNewBest ? "新纪录！" : "接得真开心"
+        titleLabel.stringValue = completed ? "本局结束" : "提前结束"
+        timeLabel.stringValue = completed ? "+\(max(0, coins)) 金币" : "无金币"
         scoreLabel.stringValue = "\(score) 分"
-        detailLabel.stringValue = "最高 \(best) 分"
+        detailLabel.stringValue = isNewBest ? "新纪录 · \(best) 分" : "最高 \(best) 分"
         hintLabel.stringValue = "最高连击 \(bestCombo) · 8秒后收起"
         endButton.isHidden = true
         replayButton.isHidden = false

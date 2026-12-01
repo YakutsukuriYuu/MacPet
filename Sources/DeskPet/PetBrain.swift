@@ -43,6 +43,14 @@ final class PetBrain: PetViewDelegate {
     private var lastTick: TimeInterval = 0
 
     private var screen: NSScreen
+    private var activityArea = Prefs.activityArea
+
+    var activityBounds: CGRect {
+        activityArea?.displayRect(
+            in: screen.visibleFrame,
+            minimumSize: CGSize(width: windowWidth, height: windowHeight)
+        ) ?? screen.visibleFrame
+    }
     private var origin: CGPoint
     private var floorY: CGFloat
     private var velocity = CGVector.zero
@@ -381,7 +389,7 @@ final class PetBrain: PetViewDelegate {
 
     private func startWalking() {
         activity = .walking
-        let bounds = screen.visibleFrame
+        let bounds = activityBounds
         if origin.x <= bounds.minX + 4 {
             facing = .right
         } else if origin.x >= bounds.maxX - windowWidth - 4 {
@@ -396,14 +404,14 @@ final class PetBrain: PetViewDelegate {
     private func walk(dt: TimeInterval) {
         let speed = behavior.walkSpeed
         var x = origin.x + walkDirection * speed * CGFloat(dt)
-        let bounds = screen.visibleFrame
+        let bounds = activityBounds
 
         if x <= bounds.minX {
             x = bounds.minX
             walkDirection = 1
             facing = .right
-        } else if x >= bounds.maxX - windowWidth {
-            x = bounds.maxX - windowWidth
+        } else if x >= max(bounds.minX, bounds.maxX - windowWidth) {
+            x = max(bounds.minX, bounds.maxX - windowWidth)
             walkDirection = -1
             facing = .left
         }
@@ -420,17 +428,17 @@ final class PetBrain: PetViewDelegate {
         origin.x += velocity.dx * CGFloat(dt)
         origin.y += velocity.dy * CGFloat(dt)
 
-        let bounds = screen.visibleFrame
+        let bounds = activityBounds
         if origin.x < bounds.minX {
             origin.x = bounds.minX
             velocity.dx = -velocity.dx * 0.4
-        } else if origin.x > bounds.maxX - windowWidth {
-            origin.x = bounds.maxX - windowWidth
+        } else if origin.x > max(bounds.minX, bounds.maxX - windowWidth) {
+            origin.x = max(bounds.minX, bounds.maxX - windowWidth)
             velocity.dx = -velocity.dx * 0.4
         }
 
-        if origin.y > bounds.maxY - windowHeight {
-            origin.y = bounds.maxY - windowHeight
+        if origin.y > max(floorY, bounds.maxY - windowHeight) {
+            origin.y = max(floorY, bounds.maxY - windowHeight)
             velocity.dy = -abs(velocity.dy) * 0.25
         }
 
@@ -530,40 +538,72 @@ final class PetBrain: PetViewDelegate {
 
     // MARK: - Geometry
 
+    private static func screenNumber(_ screen: NSScreen) -> UInt32 {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    }
+
     private func refreshScreen() {
-        let center = CGPoint(
-            x: origin.x + windowWidth / 2,
-            y: origin.y + windowHeight / 2
-        )
-        if let candidate = NSScreen.screens.first(where: { $0.frame.contains(center) }) {
+        let screens = NSScreen.screens
+        let center = CGPoint(x: origin.x + windowWidth / 2, y: origin.y + windowHeight / 2)
+        if let area = activityArea,
+           let selected = screens.first(where: { Self.screenNumber($0) == area.screenNumber }) {
+            screen = selected
+        } else if activityArea == nil, activity != .dragging,
+                  let candidate = screens.first(where: { $0.frame.contains(center) }) {
             screen = candidate
+        } else {
+            // Preserve the requested display ID, so reconnecting it restores the area there.
+            screen = screens.first(where: { Self.screenNumber($0) == Self.screenNumber(screen) })
+                ?? NSScreen.main ?? screens.first ?? screen
         }
-        floorY = screen.visibleFrame.minY
+        let bounds = activityBounds
+        floorY = bounds.minY
+        origin.x = min(max(origin.x, bounds.minX), max(bounds.minX, bounds.maxX - windowWidth))
+        if activity == .falling || activity == .dragging {
+            origin.y = min(max(origin.y, floorY), max(floorY, bounds.maxY - windowHeight))
+        } else {
+            origin.y = floorY
+        }
+    }
+
+    func setActivityArea(_ area: ActivityArea?) {
+        interruptGameControl()
+        now = max(now, ProcessInfo.processInfo.systemUptime)
+        activityArea = area.flatMap { $0.isValid ? $0 : nil }
+        Prefs.activityArea = activityArea
+        cancelIdleAction()
+        isMousePressed = false
+        draggingStarted = false
+        dragSamples.removeAll()
+        pendingJumpAt = 0
+        stretchUntil = 0
+        currentSquash = 1
+        squashTarget = 1
+        squashVelocity = 0
+        blinkUntil = 0
+        happyUntil = 0
+        lastInteraction = now
+        speech.hide()
+        effects.clear()
+        beginIdle(extraDelay: 0.8)
+        clampToScreen()
+        applyWindowPosition()
+        renderFrame(force: true)
+        saveState()
     }
 
     private func applyWindowPosition() {
+        let bounds = activityBounds
+        let maxX = max(bounds.minX, bounds.maxX - windowWidth)
+        let maxY = max(bounds.minY, bounds.maxY - windowHeight)
+        // Clamp after rounding as fractional area edges need not lie on whole points.
+        let grounded = activity != .falling && activity != .dragging
         let target = CGPoint(
-            x: (origin.x + horizontalBob() + 0.5).rounded(.down),
-            y: (origin.y + bobOffset() + 0.5).rounded(.down)
+            x: min(max((origin.x + horizontalBob()).rounded(), bounds.minX), maxX),
+            y: grounded ? bounds.minY : min(max(origin.y.rounded(), bounds.minY), maxY)
         )
         if window.frame.origin != target {
             window.setFrameOrigin(target)
-        }
-    }
-
-    private func bobOffset() -> CGFloat {
-        guard !isGameControlled, pack.proceduralMotion, idleActionScheduler.playback == nil else { return 0 }
-        switch activity {
-        case .walking:
-            return CGFloat(abs(sin(now * 12.0))) * 2.5
-        case .happy:
-            return CGFloat(abs(sin(now * 13.0))) * 5
-        case .idle:
-            return (CGFloat(sin(now * 1.8)) * 0.5 + 0.5).rounded()
-        case .sleeping:
-            return (CGFloat(sin(now * 1.1)) * 0.5 + 0.5).rounded()
-        default:
-            return 0
         }
     }
 
@@ -573,18 +613,7 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func clampToScreen() {
-        let center = CGPoint(
-            x: origin.x + windowWidth / 2,
-            y: origin.y + windowHeight / 2
-        )
-        if let candidate = NSScreen.screens.first(where: { $0.frame.contains(center) }) {
-            screen = candidate
-        }
-
-        let bounds = screen.visibleFrame
-        origin.x = min(max(origin.x, bounds.minX), max(bounds.minX, bounds.maxX - windowWidth))
-        origin.y = min(max(origin.y, bounds.minY), max(bounds.minY, bounds.maxY - windowHeight))
-        floorY = bounds.minY
+        refreshScreen()
     }
 
     // MARK: - Rendering
@@ -746,6 +775,7 @@ final class PetBrain: PetViewDelegate {
             pack: pack,
             screenNumber: number,
             screenFrame: screen.visibleFrame,
+            arenaFrame: activityBounds,
             petFrame: CGRect(x: origin.x, y: floorY, width: windowWidth, height: windowHeight),
             scale: scale
         )
@@ -754,7 +784,7 @@ final class PetBrain: PetViewDelegate {
     @discardableResult
     func updateGameControl(centerX: CGFloat, dt: TimeInterval) -> CGRect {
         guard isGameControlled else { return window.frame }
-        let bounds = screen.visibleFrame
+        let bounds = activityBounds
         let target = min(max(centerX - windowWidth / 2, bounds.minX), max(bounds.minX, bounds.maxX - windowWidth))
         let previousX = origin.x
         origin.x += (target - origin.x) * min(1, max(0, CGFloat(dt)) * 18)
@@ -793,10 +823,7 @@ final class PetBrain: PetViewDelegate {
         gameCancel = nil
         gamePlayback = nil
         now = max(now, ProcessInfo.processInfo.systemUptime)
-        let center = CGPoint(x: origin.x + windowWidth / 2, y: origin.y + windowHeight / 2)
-        screen = NSScreen.screens.first(where: { $0.frame.contains(center) })
-            ?? NSScreen.main ?? NSScreen.screens.first ?? screen
-        floorY = screen.visibleFrame.minY
+        refreshScreen()
         origin.y = floorY
         pendingJumpAt = 0
         stretchUntil = 0
@@ -946,6 +973,39 @@ final class PetBrain: PetViewDelegate {
         speak(category: "click", fallbackToIdle: false)
     }
 
+    /// Returns acceptance only; inventory and currency remain the shop's responsibility.
+    @discardableResult
+    func feedFood(_ product: FoodProduct) -> Bool {
+        guard !isGameControlled, !isMousePressed, activity != .dragging,
+              activity != .falling, pendingJumpAt == 0 else { return false }
+        now = max(now, ProcessInfo.processInfo.systemUptime)
+        showPet()
+        if activity == .sleeping { wake() }
+        cancelIdleAction()
+        lastInteraction = now
+        velocity = .zero
+        stretchUntil = 0
+        blinkUntil = 0
+        activity = .happy
+        happyUntil = now + (product == .meal ? 2.4 : 1.2)
+        currentSquash = 0.94
+        squashVelocity = 0
+        squashTarget = 1
+        clampToScreen()
+        applyWindowPosition()
+        effects.spawnHearts(at: headPoint)
+        if product == .meal { effects.spawnSparkles(at: headPoint) }
+        if speechConfig.enabled {
+            let line = product == .meal ? "吃饱啦，谢谢你！" : "好好吃，谢谢你！"
+            lastSpeechLine = line
+            speech.show(line: line, anchor: speechAnchor, screenFrame: screen.visibleFrame)
+        }
+        nextSpeechAt = max(happyUntil, now + random(in: speechConfig.every))
+        animator.reset()
+        renderFrame(force: true)
+        return true
+    }
+
     func demoJump() {
         interruptGameControl()
         startJumpPreparation()
@@ -1001,7 +1061,8 @@ final class PetBrain: PetViewDelegate {
             ?? NSScreen.main
             ?? screen
         screen = target
-        let bounds = target.visibleFrame
+        refreshScreen()
+        let bounds = activityBounds
         origin = CGPoint(x: bounds.midX - windowWidth / 2, y: bounds.minY)
         clampToScreen()
         applyWindowPosition()
@@ -1067,13 +1128,16 @@ final class PetBrain: PetViewDelegate {
             dragSamples.removeFirst(dragSamples.count - 16)
         }
 
-        if let candidate = NSScreen.screens.first(where: { $0.frame.contains(point) }) {
+        if activityArea == nil,
+           let candidate = NSScreen.screens.first(where: { $0.frame.contains(point) }) {
             screen = candidate
+            // Move the candidate origin too, so refresh does not reselect the old display.
+            origin = CGPoint(x: point.x - grabOffset.x, y: point.y - grabOffset.y)
         }
-
-        let bounds = screen.visibleFrame
-        let x = min(max(point.x - grabOffset.x, bounds.minX), bounds.maxX - windowWidth)
-        let y = min(max(point.y - grabOffset.y, bounds.minY), bounds.maxY - windowHeight)
+        refreshScreen()
+        let bounds = activityBounds
+        let x = min(max(point.x - grabOffset.x, bounds.minX), max(bounds.minX, bounds.maxX - windowWidth))
+        let y = min(max(point.y - grabOffset.y, bounds.minY), max(bounds.minY, bounds.maxY - windowHeight))
         origin = CGPoint(x: x, y: y)
         applyWindowPosition()
     }

@@ -16,6 +16,8 @@ let demoMode = arguments.contains("--demo")
 let demoActionsMode = arguments.contains("--demo-actions")
 let catchSnacksMode = arguments.contains("--catch-snacks")
 let settingsMode = arguments.contains("--settings")
+let shopMode = arguments.contains("--shop")
+let areaSelectionMode = arguments.contains("--select-area")
 let settingsTestMode = arguments.contains("--settings-test")
 
 if arguments.contains("--list-pets") {

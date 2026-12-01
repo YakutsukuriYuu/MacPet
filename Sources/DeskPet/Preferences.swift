@@ -10,6 +10,25 @@ enum Prefs {
         static let visible = "petVisible"
         static let x = "petX"
         static let petID = "selectedPetID"
+        static let activityArea = "activityArea"
+    }
+
+    /// One global area shared by every character; corrupt or empty saves are ignored.
+    static var activityArea: ActivityArea? {
+        get {
+            guard let data = defaults.data(forKey: Key.activityArea),
+                  let area = try? JSONDecoder().decode(ActivityArea.self, from: data),
+                  area.isValid else { return nil }
+            return area
+        }
+        set {
+            guard let area = newValue, area.isValid,
+                  let data = try? JSONEncoder().encode(area) else {
+                defaults.removeObject(forKey: Key.activityArea)
+                return
+            }
+            defaults.set(data, forKey: Key.activityArea)
+        }
     }
 
     static var selectedPetID: String? {

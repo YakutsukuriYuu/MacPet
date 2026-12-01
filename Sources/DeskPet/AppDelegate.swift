@@ -6,6 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBar: MenuBarController?
     private var settingsWindow: SettingsWindowController?
     private var catchSnacks: CatchSnacksController?
+    private var economy: EconomyStore?
+    private var shopWindow: ShopWindowController?
+    private let areaSelector = ActivityAreaSelector()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -26,13 +29,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let brain = PetBrain(pack: initial)
         let menuBar = MenuBarController(brain: brain)
         let settingsWindow = SettingsWindowController(brain: brain)
-        let catchSnacks = CatchSnacksController(brain: brain)
+        let economy = EconomyStore()
+        let shopWindow = ShopWindowController(brain: brain, economy: economy)
+        let catchSnacks = CatchSnacksController(brain: brain, economy: economy)
         brain.contextMenuProvider = { [weak menuBar] in menuBar?.makeContextMenu() }
 
         self.brain = brain
         self.menuBar = menuBar
         self.settingsWindow = settingsWindow
         self.catchSnacks = catchSnacks
+        self.economy = economy
+        self.shopWindow = shopWindow
         Prefs.selectedPetID = initial.id
 
         menuBar.pets = library.summaries
@@ -42,10 +49,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.catchSnacks?.cancel()
             self?.settingsWindow?.show()
         }
-        menuBar.onStartCatchSnacks = { [weak catchSnacks] in catchSnacks?.start() }
+        menuBar.onStartCatchSnacks = { [weak self] in
+            self?.areaSelector.cancel()
+            self?.shopWindow?.close()
+            self?.catchSnacks?.start()
+        }
         menuBar.onEndGame = { [weak catchSnacks] in catchSnacks?.endRound() }
+        menuBar.coinBalance = { [weak economy] in economy?.coins ?? 0 }
+        menuBar.onOpenShop = { [weak self] in
+            self?.catchSnacks?.cancel()
+            self?.areaSelector.cancel()
+            self?.shopWindow?.show()
+        }
+        menuBar.onSelectActivityArea = { [weak self] in self?.selectActivityArea() }
+        menuBar.onShowActivityArea = { [weak self] in
+            guard let self, let area = Prefs.activityArea, let brain = self.brain else { return }
+            self.areaSelector.show(area: area, petSize: brain.window.frame.size)
+        }
+        menuBar.onResetActivityArea = { [weak self] in
+            self?.areaSelector.cancel()
+            self?.catchSnacks?.cancel()
+            self?.brain?.setActivityArea(nil)
+        }
 
         brain.start()
+
+        if shopMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { shopWindow.show() }
+        }
+        if areaSelectionMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.selectActivityArea() }
+        }
 
         if catchSnacksMode {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -127,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        areaSelector.cancel()
         catchSnacks?.cancel()
         brain?.saveState()
     }
@@ -135,11 +170,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    private func selectActivityArea() {
+        guard let brain else { return }
+        catchSnacks?.cancel()
+        shopWindow?.close()
+        settingsWindow?.close()
+        let size = brain.window.frame.size
+        areaSelector.start(minimumSize: CGSize(width: size.width + 16, height: size.height + 48)) { [weak self] area in
+            guard let self, let brain = self.brain else { return }
+            brain.setActivityArea(area)
+            self.areaSelector.show(area: area, petSize: brain.window.frame.size)
+        }
+    }
+
     private func switchPet(id: String) {
         guard let pack = library?.pack(id: id), let brain else { return }
         brain.switchPack(to: pack)
         Prefs.selectedPetID = id
         settingsWindow?.refresh()
+        shopWindow?.refresh()
     }
 
     private func reloadPets() {
@@ -150,6 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let brain, let pack = library.pack(id: brain.petID) {
             brain.switchPack(to: pack)
             settingsWindow?.refresh()
+            shopWindow?.refresh()
         } else if let first = library.packs.first {
             switchPet(id: first.id)
         }

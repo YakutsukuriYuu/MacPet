@@ -5,6 +5,7 @@ final class CatchSnacksController {
     static let gameID = "catch-snacks"
 
     private weak var brain: PetBrain?
+    private let economy: EconomyStore?
     private let duration: TimeInterval
     private let countdown: TimeInterval
     private let randomUnit: () -> Double
@@ -25,9 +26,11 @@ final class CatchSnacksController {
         duration: TimeInterval = 40,
         countdown: TimeInterval = 3,
         randomUnit: @escaping () -> Double = { Double.random(in: 0..<1) },
-        mouseX: @escaping () -> CGFloat = { NSEvent.mouseLocation.x }
+        mouseX: @escaping () -> CGFloat = { NSEvent.mouseLocation.x },
+        economy: EconomyStore? = nil
     ) {
         self.brain = brain
+        self.economy = economy
         self.duration = duration.isFinite ? max(0, duration) : 40
         self.countdown = countdown.isFinite ? max(0, countdown) : 3
         self.randomUnit = randomUnit
@@ -65,7 +68,12 @@ final class CatchSnacksController {
             cancel()
             return
         }
-        let frame = context.screenFrame
+        let frame = context.arenaFrame
+        let hudFrame = resultHUDFrame(screen: context.screenFrame, arena: frame)
+        guard dropHeight(in: frame, petFrame: context.petFrame, hudFrame: hudFrame) != nil else {
+            rejectSmallArena()
+            return
+        }
         let canvas = CatchSnacksView(frame: NSRect(origin: .zero, size: frame.size))
         canvas.configure(snackURL: context.pack.catchSnacks.snackImageURL,
                          bonusURL: context.pack.catchSnacks.bonusImageURL)
@@ -74,12 +82,8 @@ final class CatchSnacksController {
         self.canvas = canvas
         self.fallingPanel = fallingPanel
 
-        let hudSize = NSSize(width: min(440, max(260, frame.width - 24)), height: 104)
-        let hudFrame = NSRect(x: frame.midX - hudSize.width / 2,
-                              y: frame.maxY - hudSize.height - 12,
-                              width: hudSize.width, height: hudSize.height)
-        let hud = CatchSnacksHUDView(frame: NSRect(origin: .zero, size: hudSize))
-        hud.onEnd = { [weak self] in self?.finish() }
+        let hud = CatchSnacksHUDView(frame: NSRect(origin: .zero, size: hudFrame.size))
+        hud.onEnd = { [weak self] in self?.finish(completed: false) }
         hud.onReplay = { [weak self] in self?.start() }
         hud.onClose = { [weak self] in self?.cancel() }
         let hudPanel = CatchSnacksPanel(frame: hudFrame, levelOffset: 3, clickThrough: false)
@@ -95,7 +99,7 @@ final class CatchSnacksController {
     }
 
     func endRound() {
-        finish()
+        finish(completed: false)
     }
 
     /// Cancellation discards the current score, including during countdown.
@@ -130,7 +134,7 @@ final class CatchSnacksController {
             cancel()
             return
         }
-        let frame = context.screenFrame
+        let frame = context.arenaFrame
         let requestedX = mouseX()
         let petFrame = brain.updateGameControl(
             centerX: requestedX.isFinite ? requestedX : context.petFrame.midX,
@@ -138,9 +142,14 @@ final class CatchSnacksController {
         )
         guard active else { return }
         if model == nil {
+            guard let hudPanel,
+                  let height = dropHeight(in: frame, petFrame: petFrame, hudFrame: hudPanel.frame) else {
+                rejectSmallArena()
+                return
+            }
             model = CatchSnacksGame(
                 width: Double(frame.width),
-                height: Double(max(1, frame.height - 120)),
+                height: Double(height),
                 catchY: Double(max(0, petFrame.minY - frame.minY + petFrame.height * 0.65)),
                 catchHalfWidth: Double(max(18, petFrame.width * 0.3)),
                 startedAt: timestamp,
@@ -163,17 +172,19 @@ final class CatchSnacksController {
         hud?.showPlaying(score: game.score, combo: game.combo,
                          remaining: game.remainingSeconds, countdown: game.countdownNumber)
         switch game.phase {
-        case .finished: finish()
+        case .finished: finish(completed: true)
         case .cancelled: cancel()
         case .countdown, .playing: break
         }
     }
 
-    /// Both the time limit and “结束本局” settle the score exactly once.
-    private func finish() {
+    /// Record either ending once; only a naturally finished model can award coins.
+    private func finish(completed: Bool) {
+        precondition(Thread.isMainThread)
         guard active, let context else { return }
-        let score = model?.score ?? 0
-        let bestCombo = model?.bestCombo ?? 0
+        // Capture the result before releasing state or invoking Brain callbacks.
+        let result = (score: model?.score ?? 0, bestCombo: model?.bestCombo ?? 0,
+                      natural: completed && model?.phase == .finished)
         let token = session
         active = false
         model = nil
@@ -184,9 +195,13 @@ final class CatchSnacksController {
         fallingPanel?.close()
         fallingPanel = nil
         canvas = nil
-        let isBest = Prefs.recordScore(score, for: Self.gameID, petID: context.pack.id)
+        let coins = result.natural
+            ? (economy?.awardGameScore(result.score, sessionID: token, completed: true) ?? 0)
+            : 0
+        let isBest = Prefs.recordScore(result.score, for: Self.gameID, petID: context.pack.id)
         let best = Prefs.highScore(for: Self.gameID, petID: context.pack.id)
-        hud?.showResult(score: score, best: best, bestCombo: bestCombo, isNewBest: isBest)
+        hud?.showResult(score: result.score, best: best, bestCombo: result.bestCombo,
+                        isNewBest: isBest, coins: coins, completed: result.natural)
         let lines = context.pack.catchSnacks.finishLines
         let line = lines.randomElement() ?? "和你一起玩真开心，下次再来吧！"
         brain?.showGameMessage(line)
@@ -197,6 +212,52 @@ final class CatchSnacksController {
         }
         closeResultTask = task
         DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: task)
+    }
+
+    private func resultHUDFrame(screen: CGRect, arena: CGRect) -> CGRect {
+        let size = CGSize(width: min(440, max(260, screen.width - 24)), height: 104)
+        let preferred = CGRect(x: screen.midX - size.width / 2,
+                               y: screen.maxY - size.height - 12,
+                               width: size.width, height: size.height)
+        let candidates = [
+            preferred,
+            CGRect(x: screen.minX + 12, y: preferred.minY, width: size.width, height: size.height),
+            CGRect(x: screen.maxX - size.width - 12, y: preferred.minY,
+                   width: size.width, height: size.height),
+            CGRect(x: preferred.minX, y: arena.maxY + 8, width: size.width, height: size.height),
+            CGRect(x: preferred.minX, y: arena.minY - size.height - 8,
+                   width: size.width, height: size.height),
+            CGRect(x: arena.minX - size.width - 8, y: arena.midY - size.height / 2,
+                   width: size.width, height: size.height),
+            CGRect(x: arena.maxX + 8, y: arena.midY - size.height / 2,
+                   width: size.width, height: size.height),
+        ]
+        return candidates.first {
+            screen.contains($0) && !$0.intersects(arena.insetBy(dx: -4, dy: -4))
+        } ?? preferred
+    }
+
+    private func dropHeight(in arena: CGRect, petFrame: CGRect, hudFrame: CGRect) -> CGFloat? {
+        guard [arena.minX, arena.minY, arena.width, arena.height,
+               petFrame.minY, petFrame.width, petFrame.height].allSatisfy({ $0.isFinite }),
+              petFrame.width > 0, petFrame.height > 0,
+              arena.width >= max(40, petFrame.width), arena.height >= petFrame.height else {
+            return nil
+        }
+        let catchY = petFrame.minY - arena.minY + petFrame.height * 0.65
+        // The model spawns at height - 20. Keep its center strictly above the catch line.
+        // On the default full screen, the HUD's 104pt height + 12pt top gap + 4pt
+        // clearance preserves the original 120pt reservation without shrinking small arenas.
+        let height = hudFrame.intersects(arena)
+            ? min(arena.height, hudFrame.minY - arena.minY - 4)
+            : arena.height
+        guard catchY >= 0, height >= catchY + 24 else { return nil }
+        return height
+    }
+
+    private func rejectSmallArena() {
+        cancel()
+        brain?.showGameMessage("活动区域太小，放大区域或调小宠物后再来接零食吧！")
     }
 
     private func screenIsUnchanged(_ context: PetGameContext) -> Bool {

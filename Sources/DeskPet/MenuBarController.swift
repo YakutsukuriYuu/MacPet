@@ -11,6 +11,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     var onOpenSettings: (() -> Void)?
     var onStartCatchSnacks: (() -> Void)?
     var onEndGame: (() -> Void)?
+    var onOpenShop: (() -> Void)?
+    var coinBalance: (() -> Int)?
+    var onSelectActivityArea: (() -> Void)?
+    var onShowActivityArea: (() -> Void)?
+    var onResetActivityArea: (() -> Void)?
 
     init(brain: PetBrain) {
         self.brain = brain
@@ -50,6 +55,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         ))
         statusMenu.addItem(item(title: "逗它一下", action: #selector(playWithPet)))
         statusMenu.addItem(gameMenuItem())
+        statusMenu.addItem(shopMenuItem())
+        statusMenu.addItem(areaMenuItem())
         statusMenu.addItem(petMenuItem())
         statusMenu.addItem(sizeMenuItem())
         statusMenu.addItem(item(title: "回到屏幕中央", action: #selector(recenter)))
@@ -66,6 +73,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         ))
         menu.addItem(item(title: "逗它一下", action: #selector(playWithPet)))
         menu.addItem(gameMenuItem())
+        menu.addItem(shopMenuItem())
+        menu.addItem(areaMenuItem())
         menu.addItem(petMenuItem())
         menu.addItem(sizeMenuItem())
         menu.addItem(.separator())
@@ -73,6 +82,31 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(item(title: "设置…", action: #selector(openSettings)))
         menu.addItem(item(title: "退出桌宠", action: #selector(quit)))
         return menu
+    }
+
+    private func shopMenuItem() -> NSMenuItem {
+        item(title: "商店…（\(coinBalance?() ?? 0) 金币）", action: #selector(openShop))
+    }
+
+    private func areaMenuItem() -> NSMenuItem {
+        let root = NSMenuItem(title: "活动范围", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        let bounds = brain.activityBounds
+        let description = Prefs.activityArea == nil ? "当前屏幕全范围" : "已设置：\(Int(bounds.width)) × \(Int(bounds.height))"
+        let status = NSMenuItem(title: description, action: nil, keyEquivalent: "")
+        status.isEnabled = false
+        submenu.addItem(status)
+        submenu.addItem(.separator())
+        submenu.addItem(item(title: "框选范围…", action: #selector(selectActivityArea)))
+        let show = item(title: "显示范围", action: #selector(showActivityArea))
+        show.isEnabled = Prefs.activityArea != nil
+        submenu.addItem(show)
+        let reset = item(title: "恢复全屏", action: #selector(resetActivityArea))
+        reset.isEnabled = Prefs.activityArea != nil
+        submenu.addItem(reset)
+        root.submenu = submenu
+        return root
     }
 
     private func gameMenuItem() -> NSMenuItem {
@@ -149,6 +183,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     // MARK: - Actions
+
+    @objc private func openShop() { onOpenShop?() }
+
+    @objc private func selectActivityArea() { onSelectActivityArea?() }
+
+    @objc private func showActivityArea() { onShowActivityArea?() }
+
+    @objc private func resetActivityArea() { onResetActivityArea?() }
 
     @objc private func startCatchSnacks() {
         onStartCatchSnacks?()

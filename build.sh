@@ -6,7 +6,7 @@ CONFIGURATION="${1:-release}"
 APP_NAME="MacPet"
 BUNDLE="build/${APP_NAME}.app"
 EXECUTABLE="DeskPet"
-VERSION="${VERSION:-0.6.0}"
+VERSION="${VERSION:-0.7.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 
 if [[ -n "${DESKPET_BINARY:-}" ]]; then
