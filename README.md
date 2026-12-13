@@ -33,7 +33,7 @@ xattr -dr com.apple.quarantine /Applications/MacPet.app
 
 ## 检查更新
 
-将 MacPet 拖入“应用程序”后再启动。菜单栏提供“检查更新…”和“自动检查并安装更新”。默认每天检查一次 GitHub 最新正式 Release 的 `appcast.xml`，由 [Sparkle](https://sparkle-project.org/) 验证清单和 ZIP 的 Ed25519 签名。自动更新在后台下载，通常会在退出时安装，也可以按提示立即重启安装。关闭自动更新后仍可手动检查。v0.7.0 及更早的发布版需要手动安装首个支持更新的版本。
+将 MacPet 拖入“应用程序”后再启动。菜单栏提供“检查更新…”和“自动检查并安装更新”。默认每天检查一次 GitHub 最新正式 Release 的 `appcast.xml`，由 [Sparkle](https://sparkle-project.org/) 验证清单和 ZIP 的 Ed25519 签名。自动更新在后台下载，通常会在退出时安装，也可以按提示立即重启安装。关闭自动更新后仍可手动检查。v0.8.0 的更新器无法启动。使用 v0.8.0 或更早版本时，请先手动安装 v0.8.1 或更高版本。
 
 ### 维护者发布
 

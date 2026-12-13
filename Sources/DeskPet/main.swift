@@ -1,4 +1,5 @@
 import AppKit
+import Sparkle
 
 let arguments = CommandLine.arguments
 
@@ -37,6 +38,19 @@ if let index = arguments.firstIndex(of: "--export-preview") {
 }
 
 let application = NSApplication.shared
+if arguments.contains("--validate-updater") {
+    let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+    do {
+        // Validate the actual signed bundle before the first scheduled update cycle.
+        try controller.updater.start()
+        print("Sparkle updater started successfully")
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data("Sparkle startup failed: \(error as NSError)\n".utf8))
+        exit(1)
+    }
+}
+
 let delegate = AppDelegate()
 application.delegate = delegate
 application.setActivationPolicy(.accessory)

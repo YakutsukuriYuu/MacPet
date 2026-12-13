@@ -6,7 +6,7 @@ CONFIGURATION="${1:-release}"
 APP_NAME="MacPet"
 BUNDLE="build/${APP_NAME}.app"
 EXECUTABLE="DeskPet"
-VERSION="${VERSION:-0.8.0}"
+VERSION="${VERSION:-0.8.1}"
 BUILD_NUMBER="${BUILD_NUMBER:-$VERSION}"
 
 if [[ -n "${DESKPET_BINARY:-}" ]]; then
@@ -69,6 +69,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
     <string>https://github.com/YakutsukuriYuu/MacPet/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>lzcL0JcSaNYvXFFxlsJV07x+AfaB23uV5PQpdmcFG8g=</string>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
     <key>SURequireSignedFeed</key>
     <true/>
     <key>SUEnableAutomaticChecks</key>
@@ -87,6 +89,7 @@ PLIST
 
 codesign --force --sign - "$BUNDLE"
 codesign --verify --deep --strict "$BUNDLE"
+"$BUNDLE/Contents/MacOS/$EXECUTABLE" --validate-updater
 
 echo "==> Built $BUNDLE (version ${VERSION}, build ${BUILD_NUMBER})"
 echo "    open \"$BUNDLE\""
