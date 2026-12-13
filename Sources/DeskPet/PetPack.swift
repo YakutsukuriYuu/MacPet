@@ -57,6 +57,7 @@ struct PetManifest: Codable {
         let frames: [String]
         let fps: Double
         let loop: Bool?
+        let stridePixels: Double?
     }
 
     struct RangeSpec: Codable {
@@ -570,6 +571,9 @@ enum PetPackLoader {
         for (name, animation) in manifest.animations.sorted(by: { $0.key < $1.key }) {
             if animation.frames.isEmpty {
                 issues.append(PetIssue(severity: .error, message: "动画 \(name) 没有帧"))
+            }
+            if let stride = animation.stridePixels, !stride.isFinite || stride <= 0 {
+                issues.append(PetIssue(severity: .error, message: "动画 \(name) 的 stridePixels 必须大于 0"))
             }
             if animation.fps <= 0 {
                 issues.append(PetIssue(severity: .error, message: "动画 \(name) 的 fps 必须大于 0"))

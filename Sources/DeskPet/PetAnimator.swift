@@ -20,7 +20,7 @@ final class PetAnimator {
         self.pack = pack
     }
 
-    func framePath(at now: TimeInterval, semantic: Semantic) -> String? {
+    func framePath(at now: TimeInterval, semantic: Semantic, walkPixels: Double? = nil) -> String? {
         if semantic != currentSemantic {
             currentSemantic = semantic
             stateStartedAt = now
@@ -30,6 +30,12 @@ final class PetAnimator {
             return nil
         }
         let looping = animation.loop ?? true
+        if semantic == .walk, looping, let walkPixels, let stride = animation.stridePixels,
+           !animation.frames.isEmpty, stride > 0 {
+            let phase = walkPixels.truncatingRemainder(dividingBy: stride) / stride
+            let count = animation.frames.count
+            return animation.frames[min(count - 1, Int(phase * Double(count)))]
+        }
         // Keep idle/walk in phase across a blink; entry animations start at frame 0.
         let elapsed = looping && (semantic == .idle || semantic == .walk)
             ? now : max(0, now - stateStartedAt)

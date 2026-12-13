@@ -72,7 +72,8 @@
         "frames/walk_08.png"
       ],
       "fps": 10,
-      "loop": true
+      "loop": true,
+      "stridePixels": 12
     },
     "sleep": {
       "frames": [

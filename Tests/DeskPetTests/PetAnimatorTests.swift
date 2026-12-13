@@ -58,6 +58,28 @@ final class PetAnimatorTests: XCTestCase {
         XCTAssertEqual(animator.framePath(at: 11.5, semantic: .idle), "frames/idle.png")
     }
 
+    func testWalkCycleFollowsDistanceAcrossBothDiagonalSteps() throws {
+        let frames = (0..<8).map { "frames/step\($0).png" }
+        let url = try PetPackFixture.make(in: self, animations: [
+            "walk": ["frames": frames, "fps": 10, "stridePixels": 12]
+        ])
+        let animator = PetAnimator(pack: try PetPackLoader.load(at: url))
+        for i in 0...16 {
+            let distance = Double(i) * 1.5
+            XCTAssertEqual(animator.framePath(at: 5, semantic: .walk, walkPixels: distance), frames[i % 8])
+        }
+        XCTAssertEqual(animator.framePath(at: 8, semantic: .walk, walkPixels: 6), frames[4])
+        XCTAssertEqual(animator.framePath(at: 0.2, semantic: .walk), frames[2])
+    }
+
+    func testWalkWithoutStrideKeepsFrameRate() throws {
+        let url = try PetPackFixture.make(in: self, animations: [
+            "walk": ["frames": PetPackFixture.waveFrames, "fps": 2]
+        ])
+        let animator = PetAnimator(pack: try PetPackLoader.load(at: url))
+        XCTAssertEqual(animator.framePath(at: 0.5, semantic: .walk, walkPixels: 0), PetPackFixture.waveFrames[1])
+    }
+
     private func actionPack() throws -> PetPack {
         let url = try PetPackFixture.make(
             in: self,

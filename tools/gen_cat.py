@@ -378,15 +378,15 @@ def walking(phase):
     c = blank()
     bob = [0, 1, 1, 0, 0, -1, -1, 0][phase]
     sway = [0, 0, 0, -1, -1, 0, 0, 0][phase]
-    fore_x = [26, 25, 23, 21, 20, 22, 25, 27]
-    fore_y = [35, 35, 35, 35, 33, 32, 32, 34]
-    hind_x = [7, 9, 12, 14, 14, 12, 9, 7]
-    hind_y = [35, 35, 35, 35, 33, 32, 32, 34]
+    # Each planted paw travels six pixels backwards relative to the body
+    # over four frames. Diagonal pairs share this path, half a cycle apart.
+    stride_x = [3, 2, 0, -1, -3, -2, 0, 2]
+    paw_y = [35, 35, 35, 35, 35, 32, 32, 33]
     opposite = (phase + 4) % 8
     walk_tail(c, phase)
     # Rear legs first. The supporting pairs alternate, with lifted passing paws.
-    leg(c, (18, 27 + bob), (20, 31), (fore_x[opposite] - 1, fore_y[opposite]), True)
-    leg(c, (10, 27 + bob), (11, 31), (hind_x[phase], hind_y[phase]), True)
+    leg(c, (18, 27 + bob), (20, 31), (22 + stride_x[opposite], paw_y[opposite]), True)
+    leg(c, (10, 27 + bob), (11, 31), (10 + stride_x[phase], paw_y[phase]), True)
     inside = silhouette(c, polygon([(8, 21 + bob), (15, 21 + bob), (21 + sway, 23 + bob),
                                   (24, 27 + bob), (21, 31 + bob), (9, 31 + bob),
                                   (5, 28 + bob), (5, 25 + bob)]))
@@ -396,9 +396,9 @@ def walking(phase):
     stroke(c, [(9, 23 + bob), (10, 25 + bob), (12, 26 + bob)], "d", inside)
     stroke(c, [(13, 23 + bob), (14, 25 + bob)], "d", inside)
     leg(c, (10, 27 + bob), (9, 31 + (phase in (1, 2))),
-        (hind_x[opposite], hind_y[opposite]))
+        (10 + stride_x[opposite], paw_y[opposite]))
     leg(c, (21 + sway, 27 + bob), (22 + sway, 30 + (phase in (1, 2))),
-        (fore_x[phase], fore_y[phase]))
+        (23 + stride_x[phase], paw_y[phase]))
     side_head(c, 11 + sway, 8 + bob)
     return c
 
@@ -661,6 +661,7 @@ def export_pack(groups):
     for name, (fps, loop, sequence) in TIMING.items():
         assert set(sequence) == set(range(len(groups[name]))), f"{name}: unused authored pose"
         animations[name] = {"frames": [frame_path(name, i) for i in sequence], "fps": fps, "loop": loop}
+    animations["walk"]["stridePixels"] = 12
     manifest.setdefault("behavior", {}).update(
         idleActionsEnabled=True, idleActionEvery={"min": 8, "max": 16},
         happyDuration=len(TIMING["happy"][2]) / TIMING["happy"][0],

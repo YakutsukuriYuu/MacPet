@@ -58,6 +58,7 @@ final class PetBrain: PetViewDelegate {
 
     private var nextIdleDecision: TimeInterval = 0
     private var walkUntil: TimeInterval = 0
+    private var walkPixels: Double = 0
     private var walkDirection: CGFloat = 1
     private var blinkAt: TimeInterval = 0
     private var blinkUntil: TimeInterval = 0
@@ -420,6 +421,7 @@ final class PetBrain: PetViewDelegate {
         activity = .walking
         facing = direction
         walkDirection = facing == .right ? 1 : -1
+        walkPixels = 0
         walkUntil = now + duration
     }
 
@@ -434,7 +436,9 @@ final class PetBrain: PetViewDelegate {
         let bounds = activityBounds
         let limit = max(bounds.minX, bounds.maxX - windowWidth)
         let x = origin.x + walkDirection * behavior.walkSpeed * CGFloat(dt)
-        origin.x = min(max(x, bounds.minX), limit)
+        let nextX = min(max(x, bounds.minX), limit)
+        walkPixels += Double(abs(nextX - origin.x)) / Double(scale)
+        origin.x = nextX
         if now >= walkUntil || x <= bounds.minX || x >= limit {
             beginIdle(extraDelay: 0.5)
         }
@@ -658,7 +662,7 @@ final class PetBrain: PetViewDelegate {
         } else if activity == .idle, let playback = idleActionScheduler.playback {
             path = animator.framePath(at: now, playback: playback)
         } else {
-            path = animator.framePath(at: now, semantic: desiredSemantic())
+            path = animator.framePath(at: now, semantic: desiredSemantic(), walkPixels: isGameControlled ? nil : walkPixels)
         }
         guard let path else { return }
 

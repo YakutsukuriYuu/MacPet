@@ -6,7 +6,7 @@ CONFIGURATION="${1:-release}"
 APP_NAME="MacPet"
 BUNDLE="build/${APP_NAME}.app"
 EXECUTABLE="DeskPet"
-VERSION="${VERSION:-0.8.1}"
+VERSION="${VERSION:-0.8.2}"
 BUILD_NUMBER="${BUILD_NUMBER:-$VERSION}"
 
 if [[ -n "${DESKPET_BINARY:-}" ]]; then
@@ -38,6 +38,15 @@ cp "${SPARKLE[0]}/LICENSE" "$BUNDLE/Contents/Resources/Sparkle-LICENSE.txt"
 cp "$BIN" "$BUNDLE/Contents/MacOS/${EXECUTABLE}"
 rm -rf "$BUNDLE/Contents/Resources/Pets"
 cp -R Resources/Pets "$BUNDLE/Contents/Resources/Pets"
+# Include standard and Retina representations for Finder and update dialogs.
+ICONSET="build/MacPet.iconset"
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" Resources/MacPet.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+    retina=$((size * 2))
+    sips -z "$retina" "$retina" Resources/MacPet.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$BUNDLE/Contents/Resources/MacPet.icns"
 printf "APPL????" > "$BUNDLE/Contents/PkgInfo"
 
 cat > "$BUNDLE/Contents/Info.plist" <<PLIST
@@ -49,6 +58,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
     <string>zh_CN</string>
     <key>CFBundleExecutable</key>
     <string>${EXECUTABLE}</string>
+    <key>CFBundleIconFile</key>
+    <string>MacPet.icns</string>
     <key>CFBundleIdentifier</key>
     <string>com.yakutsukuriyuu.macpet</string>
     <key>CFBundleInfoDictionaryVersion</key>
