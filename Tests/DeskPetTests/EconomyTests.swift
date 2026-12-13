@@ -146,6 +146,44 @@ final class EconomyTests: XCTestCase {
         }
     }
 
+    func testDamagedEntriesPreserveOtherProductsAndSettledRounds() throws {
+        let id = UUID()
+        let raw = try JSONSerialization.data(withJSONObject: [
+            "coins": 25, "inventory": ["snack": "bad", "meal": 2] as [String: Any],
+            "rewardIDs": [false, id.uuidString, "bad", NSNull()] as [Any],
+        ] as [String: Any])
+        defaults.set(raw, forKey: EconomyStore.storageKey)
+        let store = EconomyStore(defaults: defaults)
+        XCTAssertEqual(defaults.data(forKey: EconomyStore.storageKey), raw)
+        XCTAssertEqual(defaults.data(forKey: EconomyStore.backupKey), raw)
+        XCTAssertEqual(store.coins, 25)
+        XCTAssertEqual(store.count(.snack), 0)
+        XCTAssertEqual(store.count(.meal), 2)
+        XCTAssertEqual(store.awardGameScore(100, sessionID: id, completed: true), 0)
+        XCTAssertTrue(store.purchase(.snack))
+        XCTAssertEqual(EconomyStore(defaults: defaults).state, store.state)
+        XCTAssertEqual(defaults.data(forKey: EconomyStore.backupKey), raw)
+    }
+
+    func testWrongFieldTypesOnlyResetAffectedFields() throws {
+        let raw = Data(#"{"coins":true,"inventory":{"meal":3},"rewardIDs":{}}"#.utf8)
+        let wallet = try JSONDecoder().decode(Economy.self, from: raw)
+        XCTAssertEqual(wallet.coins, 0)
+        XCTAssertEqual(wallet.count(.meal), 3)
+        XCTAssertTrue(wallet.rewardIDs.isEmpty)
+        defaults.set(Data(#"{"coins":15,"inventory":[]}"#.utf8), forKey: EconomyStore.storageKey)
+        XCTAssertEqual(EconomyStore(defaults: defaults).coins, 15)
+    }
+
+    func testUnreadableWalletBacksUpOriginalTypeBeforeFirstWrite() {
+        for raw: Any in [Data("broken".utf8), "unexpected string"] {
+            defaults.set(raw, forKey: EconomyStore.storageKey)
+            let store = EconomyStore(defaults: defaults)
+            XCTAssertEqual(store.awardGameScore(10, sessionID: UUID(), completed: true), 1)
+            XCTAssertTrue((defaults.object(forKey: EconomyStore.backupKey) as? NSObject)?.isEqual(raw) == true)
+        }
+    }
+
     func testNegativeSavedValuesClampAndUnknownProductsAreIgnored() throws {
         try seed(coins: -100, inventory: ["snack": -5, "meal": 2, "unknown": Int.max])
         let store = EconomyStore(defaults: defaults)
@@ -163,6 +201,7 @@ final class EconomyTests: XCTestCase {
         XCTAssertEqual(store.coins, 0)
         XCTAssertEqual(store.count(.meal), 0)
         XCTAssertTrue(store.state.rewardIDs.isEmpty)
+        XCTAssertNil(defaults.object(forKey: EconomyStore.backupKey))
     }
 
     func testLoadedHistoryIsBoundedAndDeduplicated() throws {

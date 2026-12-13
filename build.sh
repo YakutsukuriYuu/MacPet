@@ -6,7 +6,7 @@ CONFIGURATION="${1:-release}"
 APP_NAME="MacPet"
 BUNDLE="build/${APP_NAME}.app"
 EXECUTABLE="DeskPet"
-VERSION="${VERSION:-0.8.2}"
+VERSION="${VERSION:-0.9.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-$VERSION}"
 
 if [[ -n "${DESKPET_BINARY:-}" ]]; then
@@ -38,6 +38,7 @@ cp "${SPARKLE[0]}/LICENSE" "$BUNDLE/Contents/Resources/Sparkle-LICENSE.txt"
 cp "$BIN" "$BUNDLE/Contents/MacOS/${EXECUTABLE}"
 rm -rf "$BUNDLE/Contents/Resources/Pets"
 cp -R Resources/Pets "$BUNDLE/Contents/Resources/Pets"
+cp -R Resources/Arcade "$BUNDLE/Contents/Resources/Arcade"
 # Include standard and Retina representations for Finder and update dialogs.
 ICONSET="build/MacPet.iconset"
 mkdir -p "$ICONSET"

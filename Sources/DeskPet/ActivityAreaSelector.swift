@@ -58,14 +58,8 @@ final class ActivityAreaSelector {
         flashes.removeAll()
     }
 
-    func show(area: ActivityArea, petSize: CGSize) {
+    func show(rect: CGRect) {
         cancel()
-        let screens = NSScreen.screens
-        let screen = screens.first {
-            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == area.screenNumber
-        } ?? NSScreen.main ?? screens.first
-        guard let screen else { return }
-        let rect = area.displayRect(in: screen.visibleFrame, minimumSize: petSize)
         guard !rect.isEmpty else { return }
         let panel = NSPanel(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
         configure(panel)

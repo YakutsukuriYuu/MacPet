@@ -195,13 +195,10 @@ final class CatchSnacksController {
         fallingPanel?.close()
         fallingPanel = nil
         canvas = nil
-        let coins = result.natural
-            ? (economy?.awardGameScore(result.score, sessionID: token, completed: true) ?? 0)
-            : 0
-        let isBest = Prefs.recordScore(result.score, for: Self.gameID, petID: context.pack.id)
-        let best = Prefs.highScore(for: Self.gameID, petID: context.pack.id)
-        hud?.showResult(score: result.score, best: best, bestCombo: result.bestCombo,
-                        isNewBest: isBest, coins: coins, completed: result.natural)
+        let reward = GameResult.settle(gameID: Self.gameID, petID: context.pack.id, score: result.score,
+                                       completed: result.natural, token: token, economy: economy)
+        hud?.showResult(score: result.score, best: reward.best, bestCombo: result.bestCombo,
+                        isNewBest: reward.newBest, coins: reward.coins, completed: result.natural)
         let lines = context.pack.catchSnacks.finishLines
         let line = lines.randomElement() ?? "和你一起玩真开心，下次再来吧！"
         brain?.showGameMessage(line)

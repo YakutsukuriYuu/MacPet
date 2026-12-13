@@ -11,6 +11,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     var onSelectPet: ((String) -> Void)?
     var onReloadPets: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onOpenArcade: ((ArcadeTitle) -> Void)?
     var onStartCatchSnacks: (() -> Void)?
     var onEndGame: (() -> Void)?
     var onOpenShop: (() -> Void)?
@@ -114,12 +115,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         status.isEnabled = false
         submenu.addItem(status)
         submenu.addItem(.separator())
-        submenu.addItem(item(title: "框选范围…", action: #selector(selectActivityArea)))
+        let select = item(title: "框选范围…", action: #selector(selectActivityArea))
+        select.isEnabled = !brain.isGameControlled
+        submenu.addItem(select)
         let show = item(title: "显示范围", action: #selector(showActivityArea))
         show.isEnabled = Prefs.activityArea != nil
         submenu.addItem(show)
         let reset = item(title: "恢复全屏", action: #selector(resetActivityArea))
-        reset.isEnabled = Prefs.activityArea != nil
+        reset.isEnabled = Prefs.activityArea != nil && !brain.isGameControlled
         submenu.addItem(reset)
         root.submenu = submenu
         return root
@@ -129,6 +132,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let root = NSMenuItem(title: "游戏", action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
+        for title in ArcadeTitle.allCases {
+            let entry = item(title: title.name, action: #selector(openArcade(_:)))
+            entry.representedObject = title.rawValue
+            entry.image = NSImage(systemSymbolName: title.symbol, accessibilityDescription: nil)
+            entry.isEnabled = !brain.isGameControlled && onOpenArcade != nil
+            submenu.addItem(entry)
+        }
+        submenu.addItem(.separator())
         let start = item(title: "接零食", action: #selector(startCatchSnacks))
         start.isEnabled = !brain.isGameControlled && onStartCatchSnacks != nil
         start.state = brain.isGameControlled ? .on : .off
@@ -215,6 +226,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func resetActivityArea() { onResetActivityArea?() }
 
+    @objc private func openArcade(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? String, let title = ArcadeTitle(rawValue: value) else { return }
+        onOpenArcade?(title)
+    }
+
     @objc private func startCatchSnacks() {
         onStartCatchSnacks?()
     }
@@ -264,5 +280,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func quit() {
         NSApp.terminate(nil)
+    }
+}
+
+// Opening settings or changing the desktop mid-round used to silently discard rewards.
+extension MenuBarController: NSMenuItemValidation {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        guard brain.isGameControlled else { return true }
+        return menuItem.action == #selector(endGame) || menuItem.action == #selector(quit)
     }
 }

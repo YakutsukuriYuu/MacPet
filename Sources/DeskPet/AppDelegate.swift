@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var brain: PetBrain?
     private var menuBar: MenuBarController?
     private var settingsWindow: SettingsWindowController?
+    private var arcade: ArcadeController?
     private var catchSnacks: CatchSnacksController?
     private var economy: EconomyStore?
     private var shopWindow: ShopWindowController?
@@ -31,6 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsWindow = SettingsWindowController(brain: brain)
         let economy = EconomyStore()
         let shopWindow = ShopWindowController(brain: brain, economy: economy)
+        let arcade = ArcadeController(economy: economy)
+        self.arcade = arcade
         let catchSnacks = CatchSnacksController(brain: brain, economy: economy)
         brain.contextMenuProvider = { [weak menuBar] in menuBar?.makeContextMenu() }
 
@@ -46,10 +49,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.onSelectPet = { [weak self] id in self?.switchPet(id: id) }
         menuBar.onReloadPets = { [weak self] in self?.reloadPets() }
         menuBar.onOpenSettings = { [weak self] in
+            guard self?.brain?.isGameControlled == false else { return }
             self?.catchSnacks?.cancel()
             self?.settingsWindow?.show()
         }
+        menuBar.onOpenArcade = { [weak self] title in
+            guard let self, let brain = self.brain, !brain.isGameControlled,
+                  let pack = self.library?.pack(id: brain.petID) else { return }
+            self.areaSelector.cancel()
+            self.catchSnacks?.cancel()
+            self.arcade?.show(title, pack: pack)
+        }
         menuBar.onStartCatchSnacks = { [weak self] in
+            self?.arcade?.suspend()
+            self?.settingsWindow?.close()
             self?.areaSelector.cancel()
             self?.shopWindow?.close()
             self?.catchSnacks?.start()
@@ -57,14 +70,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.onEndGame = { [weak catchSnacks] in catchSnacks?.endRound() }
         menuBar.coinBalance = { [weak economy] in economy?.coins ?? 0 }
         menuBar.onOpenShop = { [weak self] in
+            guard self?.brain?.isGameControlled == false else { return }
             self?.catchSnacks?.cancel()
             self?.areaSelector.cancel()
             self?.shopWindow?.show()
         }
         menuBar.onSelectActivityArea = { [weak self] in self?.selectActivityArea() }
         menuBar.onShowActivityArea = { [weak self] in
-            guard let self, let area = Prefs.activityArea, let brain = self.brain else { return }
-            self.areaSelector.show(area: area, petSize: brain.window.frame.size)
+            guard let self, Prefs.activityArea != nil, let brain = self.brain else { return }
+            self.areaSelector.show(rect: brain.activityBounds)
         }
         menuBar.onResetActivityArea = { [weak self] in
             self?.areaSelector.cancel()
@@ -74,6 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         brain.start()
 
+        if let id = argument(after: "--arcade"), let title = ArcadeTitle(rawValue: id) {
+            menuBar.onOpenArcade?(title)
+        }
         if shopMode {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { shopWindow.show() }
         }
@@ -162,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         areaSelector.cancel()
+        arcade?.clear()
         catchSnacks?.cancel()
         brain?.saveState()
     }
@@ -179,12 +197,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         areaSelector.start(minimumSize: CGSize(width: size.width + 16, height: size.height + 48)) { [weak self] area in
             guard let self, let brain = self.brain else { return }
             brain.setActivityArea(area)
-            self.areaSelector.show(area: area, petSize: brain.window.frame.size)
+            self.areaSelector.show(rect: brain.activityBounds)
         }
     }
 
     private func switchPet(id: String) {
         guard let pack = library?.pack(id: id), let brain else { return }
+        if brain.petID != id, arcade?.prepareForPackChange() == false { return }
         brain.switchPack(to: pack)
         Prefs.selectedPetID = id
         settingsWindow?.refresh()
@@ -193,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func reloadPets() {
         guard let library else { return }
+        guard arcade?.prepareForPackChange() != false else { return }
         library.reload()
         menuBar?.pets = library.summaries
 
@@ -202,6 +222,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             shopWindow?.refresh()
         } else if let first = library.packs.first {
             switchPet(id: first.id)
+        }
+        if !library.issues.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "已载入 \(library.packs.count) 个角色，\(library.issues.count) 项需要检查"
+            alert.informativeText = library.issues.prefix(4).joined(separator: "\n")
+            alert.addButton(withTitle: "好")
+            alert.addButton(withTitle: "打开角色文件夹")
+            if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(PetLibrary.userPetsURL) }
         }
     }
 

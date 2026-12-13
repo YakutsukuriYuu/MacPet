@@ -19,7 +19,7 @@ struct SettingsView: View {
                     HStack {
                         Text("大小")
                         Spacer()
-                        Picker("", selection: binding(\.scale)) {
+                        Picker("", selection: Binding(get: { model.scale }, set: model.changeScale)) {
                             ForEach(model.scalePresets, id: \.self) { value in
                                 Text(scaleLabel(value)).tag(value)
                             }

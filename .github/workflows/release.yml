@@ -45,6 +45,10 @@ jobs:
             echo "error: invalid version: ${VERSION}" >&2
             exit 1
           fi
+          if git show-ref --verify --quiet "refs/tags/$TAG" && [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" != "$GITHUB_SHA" ]]; then
+            echo "error: $TAG already points to another commit" >&2
+            exit 1
+          fi
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
           echo "TAG=${TAG}" >> "$GITHUB_ENV"
 

@@ -2,7 +2,6 @@ import Combine
 import Foundation
 
 struct SettingsDraft: Equatable {
-    var scale: Int
     var walkSpeed: Double
     var autoSleep: Bool
     var sleepAfter: Double
@@ -23,8 +22,8 @@ struct SettingsDraft: Equatable {
 }
 
 final class SettingsModel: ObservableObject {
+    @Published private(set) var scale: Int
     @Published var draft = SettingsDraft(
-        scale: 4,
         walkSpeed: 55,
         autoSleep: true,
         sleepAfter: 90,
@@ -53,11 +52,18 @@ final class SettingsModel: ObservableObject {
     private weak var brain: PetBrain?
     private var lastApplied: SettingsDraft?
     private var applyWork: DispatchWorkItem?
-    private var isRefreshing = false
+    private var draftPetID: String
 
     init(brain: PetBrain) {
         self.brain = brain
+        draftPetID = brain.petID
+        scale = brain.scale
+        brain.$scale.assign(to: &$scale)
         refresh()
+    }
+
+    func changeScale(_ value: Int) {
+        brain?.changeScale(value)
     }
 
     deinit {
@@ -66,16 +72,18 @@ final class SettingsModel: ObservableObject {
 
     func refresh() {
         guard let brain else { return }
+        if applyWork != nil {
+            applyWork?.cancel()
+            apply()
+        }
         let snapshot = brain.settingsSnapshot
-
-        isRefreshing = true
+        draftPetID = snapshot.petID
         petName = snapshot.petName
         scalePresets = snapshot.scalePresets
         isHidden = snapshot.isHidden
         idleActionCount = snapshot.idleActionCount
 
         let newDraft = SettingsDraft(
-            scale: snapshot.scale,
             walkSpeed: Double(snapshot.behavior.walkSpeed),
             autoSleep: snapshot.behavior.sleepAfter != nil,
             sleepAfter: snapshot.behavior.sleepAfter ?? 90,
@@ -96,24 +104,21 @@ final class SettingsModel: ObservableObject {
         )
         draft = newDraft
         lastApplied = newDraft
-        isRefreshing = false
     }
 
     func scheduleApply() {
-        guard !isRefreshing, draft != lastApplied else { return }
         applyWork?.cancel()
+        applyWork = nil
+        guard draft != lastApplied else { return }
         let work = DispatchWorkItem { [weak self] in self?.apply() }
         applyWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
     }
 
     private func apply() {
+        applyWork = nil
         guard let brain, draft != lastApplied else { return }
         lastApplied = draft
-
-        if draft.scale != brain.scale {
-            brain.changeScale(draft.scale)
-        }
 
         let intervalLow = min(draft.speechIntervalMin, draft.speechIntervalMax)
         let intervalHigh = max(draft.speechIntervalMin, draft.speechIntervalMax)
@@ -145,11 +150,17 @@ final class SettingsModel: ObservableObject {
                 opacity: draft.shadowOpacity
             )
         )
-        brain.setOverrides(overrides)
+        if brain.petID == draftPetID {
+            brain.setOverrides(overrides)
+        } else {
+            // Pack switching refreshes the panel after the brain has changed pets.
+            Prefs.setOverrides(overrides, for: draftPetID)
+        }
     }
 
     func reset() {
         applyWork?.cancel()
+        applyWork = nil
         brain?.resetCustomization()
         refresh()
     }

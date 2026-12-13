@@ -58,10 +58,12 @@ final class PetLibrary {
         if let resources = Bundle.main.resourceURL {
             paths.append(resources.appendingPathComponent("Pets", isDirectory: true))
         }
-        paths.append(
-            URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
-                .appendingPathComponent("Resources/Pets", isDirectory: true)
-        )
+        if Bundle.main.bundleURL.pathExtension != "app" {
+            paths.append(
+                URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+                    .appendingPathComponent("Resources/Pets", isDirectory: true)
+            )
+        }
 
         var seen: Set<String> = []
         return paths.filter { url in

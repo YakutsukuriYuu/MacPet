@@ -131,6 +131,44 @@ final class PetPackTests: XCTestCase {
         }
     }
 
+    func testSourceAndRenderedFramesShareCacheBudget() throws {
+        let pack = try PetPackLoader.load(at: PetPackFixture.make(in: self))
+        let assets = PetAssets(pack: pack, cacheBudget: 64)
+        let first = try XCTUnwrap(assets.image(path: "frames/idle.png", scale: 4, facing: .right))
+        XCTAssertEqual(assets.cachedBytes, 64)
+        XCTAssertTrue(assets.image(path: "frames/idle.png", scale: 4, facing: .right) === first)
+        XCTAssertNotNil(assets.image(path: "frames/idle.png", scale: 4, facing: .left))
+        XCTAssertEqual(assets.cachedBytes, 64)
+        let reloaded = try XCTUnwrap(assets.image(path: "frames/idle.png", scale: 4, facing: .right))
+        XCTAssertFalse(reloaded === first)
+        let uncached = PetAssets(pack: pack, cacheBudget: 0)
+        XCTAssertNotNil(uncached.image(path: "frames/idle.png", scale: 4, facing: .right))
+        XCTAssertEqual(uncached.cachedBytes, 0)
+    }
+
+    func testOversizedFramesRejectedBeforeDecodingOrAllocation() throws {
+        XCTAssertTrue(PetAssets.canRender(width: 512, height: 512, scale: 8))
+        XCTAssertFalse(PetAssets.canRender(width: 513, height: 512, scale: 8))
+        XCTAssertFalse(PetAssets.canRender(width: 8193, height: 1, scale: 1))
+        XCTAssertFalse(PetAssets.canRender(width: Int.max, height: 2, scale: 2))
+        let pack = try PetPackLoader.load(at: PetPackFixture.make(in: self))
+        let assets = PetAssets(pack: pack)
+        for scale in [Int.min, 0, 4097, Int.max] {
+            XCTAssertNil(assets.image(path: "frames/idle.png", scale: scale, facing: .right))
+        }
+        XCTAssertNil(assets.image(path: "frames/idle.png", scale: 1, facing: .right, verticalScale: .nan))
+        XCTAssertEqual(assets.cachedBytes, 0)
+    }
+
+    func testLoaderRejectsOversizedCanvas() throws {
+        let url = try PetPackFixture.make(in: self)
+        let file = url.appendingPathComponent("pet.json")
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        json["canvas"] = ["width": 8192, "height": 8192]
+        try JSONSerialization.data(withJSONObject: json).write(to: file)
+        assertRejected(url, expectedMessage: "canvas 超出单帧渲染上限")
+    }
+
     private func assertInvalidActions(
         _ actions: [[String: Any]],
         expectedMessage: String,

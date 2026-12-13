@@ -4,6 +4,7 @@ import Foundation
 /// Use one store for every character, with transactions on the main thread.
 final class EconomyStore: ObservableObject {
     static let storageKey = "DeskPet.economy.v1"
+    static let backupKey = storageKey + ".backup"
     @Published private(set) var state: Economy
     private let defaults: UserDefaults
 
@@ -11,12 +12,16 @@ final class EconomyStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: Self.storageKey),
-           let saved = try? JSONDecoder().decode(Economy.self, from: data) {
-            state = saved
-        } else {
+        guard let raw = defaults.object(forKey: Self.storageKey) else {
             state = Economy()
+            return
         }
+        let decoded = (raw as? Data).flatMap { try? JSONDecoder().decode(Economy.Decoded.self, from: $0) }
+        if decoded?.needsBackup != false {
+            // Keep the latest damaged value intact, even after the next transaction.
+            defaults.set(raw, forKey: Self.backupKey)
+        }
+        state = decoded?.state ?? Economy()
     }
 
     func count(_ product: FoodProduct) -> Int { state.count(product) }

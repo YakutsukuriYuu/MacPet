@@ -524,6 +524,8 @@ enum PetPackLoader {
         }
         if manifest.canvas.width <= 0 || manifest.canvas.height <= 0 {
             issues.append(PetIssue(severity: .error, message: "canvas 尺寸必须为正数"))
+        } else if !PetAssets.canRender(width: manifest.canvas.width, height: manifest.canvas.height, scale: 1) {
+            issues.append(PetIssue(severity: .error, message: "canvas 超出单帧渲染上限"))
         }
         if let scale = manifest.rendering?.defaultScale, scale <= 0 {
             issues.append(PetIssue(severity: .error, message: "rendering.defaultScale 必须为正数"))
@@ -632,8 +634,14 @@ enum PetPackLoader {
                 if imageURL.pathExtension.lowercased() != "png" {
                     issues.append(PetIssue(severity: .error, message: "games.catchSnacks.\(name) 需要 PNG 图片"))
                 }
-                if checkFiles, imageSize(at: imageURL) == nil {
-                    issues.append(PetIssue(severity: .error, message: "无法读取游戏图片：\(path)"))
+                if checkFiles {
+                    guard let size = imageSize(at: imageURL) else {
+                        issues.append(PetIssue(severity: .error, message: "无法读取游戏图片：\(path)"))
+                        continue
+                    }
+                    if !PetAssets.canRender(width: size.width, height: size.height, scale: 1) {
+                        issues.append(PetIssue(severity: .error, message: "游戏图片超出单帧渲染上限：\(path)"))
+                    }
                 }
             }
         }
@@ -707,8 +715,12 @@ enum PetPackLoader {
     }
 
     private static func imageSize(at url: URL) -> (width: Int, height: Int)? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              CGImageSourceGetCount(source) > 0,
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return imageSize(of: source)
+    }
+
+    static func imageSize(of source: CGImageSource) -> (width: Int, height: Int)? {
+        guard CGImageSourceGetCount(source) > 0,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
               let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue else {

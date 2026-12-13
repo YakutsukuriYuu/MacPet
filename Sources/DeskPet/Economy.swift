@@ -26,17 +26,50 @@ struct Economy: Codable, Equatable {
     private enum CodingKeys: String, CodingKey { case coins, inventory, rewardIDs }
 
     init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        coins = max(0, try values.decodeIfPresent(Int.self, forKey: .coins) ?? 0)
-        let counts = try values.decodeIfPresent([String: Int].self, forKey: .inventory) ?? [:]
-        for product in FoodProduct.allCases {
-            inventory[product.rawValue] = max(0, counts[product.rawValue] ?? 0)
+        self = try Decoded(from: decoder).state
+    }
+
+    // Keep recovery information outside the persisted and equatable wallet.
+    struct Decoded: Decodable {
+        var state = Economy()
+        var needsBackup = false
+
+        private struct Entry<Value: Decodable>: Decodable {
+            let value: Value?
+            init(from decoder: Decoder) throws {
+                value = try? decoder.singleValueContainer().decode(Value.self)
+            }
         }
-        let ids = try values.decodeIfPresent([UUID].self, forKey: .rewardIDs) ?? []
-        // Keep the most recent occurrence, even in hand-edited or old saves.
-        var seen = Set<UUID>()
-        rewardIDs = Array(ids.reversed().filter { seen.insert($0).inserted }
-            .prefix(Self.rewardHistoryLimit).reversed())
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            var damaged = false
+            func read<T: Decodable>(_ key: CodingKeys, fallback: T) -> T {
+                guard values.contains(key) else { return fallback }
+                do { return try values.decode(T.self, forKey: key) }
+                catch {
+                    damaged = true
+                    return fallback
+                }
+            }
+
+            let coins = read(.coins, fallback: 0)
+            let counts = read(.inventory, fallback: [String: Entry<Int>]())
+            let ids = read(.rewardIDs, fallback: [Entry<UUID>]())
+            state.coins = max(0, coins)
+            for product in FoodProduct.allCases {
+                guard let entry = counts[product.rawValue] else { continue }
+                let count = entry.value ?? 0
+                if entry.value == nil || count < 0 { damaged = true }
+                state.inventory[product.rawValue] = max(0, count)
+            }
+            // Keep the most recent occurrence, including after discarding invalid IDs.
+            let valid = ids.compactMap(\.value)
+            var seen = Set<UUID>()
+            state.rewardIDs = Array(valid.reversed().filter { seen.insert($0).inserted }
+                .prefix(Economy.rewardHistoryLimit).reversed())
+            needsBackup = damaged || coins < 0 || valid.count != ids.count
+        }
     }
 
     func count(_ product: FoodProduct) -> Int { inventory[product.rawValue] ?? 0 }

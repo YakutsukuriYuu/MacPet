@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 final class PetBrain: PetViewDelegate {
     enum Activity {
@@ -27,7 +28,7 @@ final class PetBrain: PetViewDelegate {
     private let groundShadow = GroundShadow()
     private let effects: EffectsController
 
-    private(set) var scale: Int
+    @Published private(set) var scale: Int
     private(set) var activity: Activity = .idle
     private(set) var facing: Facing = .right
     private(set) var isHidden = false
@@ -667,7 +668,12 @@ final class PetBrain: PetViewDelegate {
         guard let path else { return }
 
         let backing = max(1, Int(window.backingScaleFactor.rounded()))
-        let pixelScale = scale * backing
+        // When a custom pack is too large for a Retina raster, let the view
+        // enlarge a smaller nearest-neighbour image instead of disappearing.
+        var pixelScale = scale * backing
+        while pixelScale > 1, !PetAssets.canRender(width: pack.canvasWidth, height: pack.canvasHeight, scale: pixelScale) {
+            pixelScale /= 2
+        }
         let squashPercent = max(60, min(120, Int((currentSquash * 100).rounded())))
 
         if !force,
@@ -1074,16 +1080,17 @@ final class PetBrain: PetViewDelegate {
         renderFrame(force: true)
     }
 
-    func recenter() {
+    func recenter(at mouse: CGPoint = NSEvent.mouseLocation) {
         interruptGameControl()
         lastInteraction = now
         cancelIdleAction()
-        let mouse = NSEvent.mouseLocation
-        let target = NSScreen.screens.first(where: { $0.frame.contains(mouse) })
-            ?? NSScreen.main
-            ?? screen
-        screen = target
-        refreshScreen()
+        if activityArea != nil {
+            refreshScreen()
+        } else {
+            // Move the origin before refreshScreen can select the old display by its center.
+            screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) })
+                ?? NSScreen.main ?? screen
+        }
         let bounds = activityBounds
         origin = CGPoint(x: bounds.midX - windowWidth / 2, y: bounds.minY)
         clampToScreen()
@@ -1114,6 +1121,13 @@ final class PetBrain: PetViewDelegate {
         isMousePressed = true
         cancelIdleAction()
 
+        // A new press takes ownership before the next tick can launch a queued jump.
+        if pendingJumpAt > 0 {
+            pendingJumpAt = 0
+            currentSquash = 1
+            squashTarget = 1
+            squashVelocity = 0
+        }
         pressActivity = activity
         if activity == .sleeping {
             wake()
@@ -1129,9 +1143,12 @@ final class PetBrain: PetViewDelegate {
     }
 
     func petView(_ view: PetView, mouseDragged event: NSEvent) {
-        guard !isGameControlled else { return }
+        drag(to: NSEvent.mouseLocation)
+    }
+
+    func drag(to point: CGPoint) {
+        guard !isGameControlled, isMousePressed else { return }
         let timestamp = ProcessInfo.processInfo.systemUptime
-        let point = NSEvent.mouseLocation
 
         if !draggingStarted {
             let dx = point.x - pressPoint.x
