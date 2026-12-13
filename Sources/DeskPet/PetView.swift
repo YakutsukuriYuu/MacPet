@@ -12,6 +12,24 @@ protocol PetViewDelegate: AnyObject {
 final class PetView: NSView {
     weak var delegate: PetViewDelegate?
 
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        configureBacking()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        configureBacking()
+    }
+
+    private func configureBacking() {
+        // Keep the last frame when the transparent window moves or changes Space.
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        layer?.magnificationFilter = .nearest
+        layer?.minificationFilter = .nearest
+    }
+
     var cgImage: CGImage? {
         didSet { needsDisplay = true }
     }

@@ -17,20 +17,22 @@ PACK = HERE.parent / "Resources" / "Pets" / "orange-cat"
 
 PALETTE = {
     ".": (0, 0, 0, 0),
-    "o": (69, 45, 38, 255),      # warm, single-pixel contour
+    "o": (73, 34, 26, 255),      # warm, single-pixel contour
     "n": (142, 79, 45, 255),     # small interior seams
-    "f": (239, 162, 82, 255),    # orange fur
-    "F": (255, 194, 114, 255),   # broad lit planes, no dithering
-    "s": (218, 131, 61, 255),    # fur shadow
-    "d": (188, 105, 51, 255),    # deliberate tabby markings
-    "l": (255, 230, 185, 255),   # cream muzzle, bib, paws, tail tip
-    "L": (255, 244, 215, 255),   # cream light
+    "f": (255, 158, 56, 255),    # orange fur
+    "F": (255, 197, 96, 255),   # broad lit planes, no dithering
+    "s": (233, 111, 40, 255),    # fur shadow
+    "d": (182, 75, 29, 255),    # deliberate tabby markings
+    "l": (255, 237, 207, 255),   # cream muzzle, bib, paws, tail tip
+    "L": (255, 251, 237, 255),   # cream light
     "m": (228, 192, 143, 255),   # cream shadow
-    "p": (224, 132, 125, 255),   # inner ears and nose
-    "b": (246, 175, 128, 255),   # restrained cheek warmth
-    "e": (55, 39, 34, 255),     # eyes / open mouth
-    "a": (143, 94, 46, 255),    # reflected warmth at the eye bottom
+    "p": (250, 120, 118, 255),   # inner ears and nose
+    "b": (255, 141, 132, 255),   # restrained cheek warmth
+    "e": (59, 27, 22, 255),     # eyes / open mouth
+    "a": (183, 94, 42, 255),    # reflected warmth at the eye bottom
     "w": (255, 250, 229, 255),  # one eye glint
+    "j": (22, 188, 157, 255),   # jade collar
+    "g": (255, 187, 18, 255),   # brass bell
     "t": (242, 156, 146, 255),   # tongue, never a floating effect
 }
 
@@ -197,7 +199,18 @@ def eye(c, x, y, mode="open", gaze=0, small=False):
             pixel(c, x + 2, y + height - 2, "a")
 
 
+def collar(c, x, y, side=False):
+    left, right = (-7, 1) if side else (-5, 4)
+    rect(c, x + left, y, x + right, y + 1, "o")
+    rect(c, x + left + 1, y, x + right - 1, y, "j")
+    for dy, row in enumerate((".ooo.", "owggo", "ogego", ".oeo.")):
+        for dx, ink in enumerate(row):
+            if ink != ".":
+                pixel(c, x - 2 + dx, y + dy, ink)
+
+
 def front_head(c, ox=2, oy=7, eyes="open", mouth="smile", gaze=0, ear=0):
+    collar(c, ox + 13, oy + 20)
     inside = silhouette(c, row_mask(FRONT_ROWS, ox, oy, ear))
     def patch(points, ink):
         poly(c, [(ox + x, oy + y) for x, y in points], ink, inside)
@@ -218,8 +231,12 @@ def front_head(c, ox=2, oy=7, eyes="open", mouth="smile", gaze=0, ear=0):
     box(22, 11, 24, 11, "d")
     box(2, 13, 3, 13, "s")
     box(22, 13, 23, 13, "d")
-    box(3, 14, 5, 14, "b")
-    box(20, 14, 22, 14, "b")
+    box(6, 7, 7, 7, "L")
+    box(18, 7, 19, 7, "L")
+    patch([(4, 14), (9, 14), (12, 11), (13, 11), (16, 14), (21, 14),
+           (22, 16), (18, 18), (7, 18), (3, 16)], "L")
+    box(3, 14, 5, 15, "b")
+    box(20, 14, 22, 15, "b")
     # Clean cream cheeks are laid down before any nose, mouth, or eyes.
     patch([(11, 13), (14, 13), (15, 14), (16, 14), (17, 15), (17, 16),
            (15, 18), (10, 18), (8, 16), (8, 15), (10, 14)], "l")
@@ -237,14 +254,18 @@ def front_head(c, ox=2, oy=7, eyes="open", mouth="smile", gaze=0, ear=0):
         if mouth != "o":
             rect(c, mx + 1, oy + 13 + height, mx + width - 2, oy + 13 + height, "t")
     else:
-        pixel(c, ox + 12, oy + 15, "n")
-        pixel(c, ox + 11, oy + 16, "n")
-        pixel(c, ox + 13, oy + 16, "n")
+        box(12, 15, 13, 15, "n")
+        box(11, 16, 11, 16, "n")
+        box(14, 16, 14, 16, "n")
+        if mouth == "smile" and eyes in ("happy", "open"):
+            box(12, 16, 13, 16, "t")
+            box(12, 17, 13, 17, "n")
         if mouth == "lick":
             rect(c, ox + 14, oy + 17, ox + 15, oy + 18, "t")
 
 
 def side_head(c, ox=11, oy=8, eyes="open", mouth="smile"):
+    collar(c, ox + 11, oy + 19, side=True)
     inside = silhouette(c, row_mask(SIDE_ROWS, ox, oy))
     def patch(points, ink):
         poly(c, [(ox + x, oy + y) for x, y in points], ink, inside)
@@ -261,7 +282,7 @@ def side_head(c, ox=11, oy=8, eyes="open", mouth="smile"):
     patch([(14, 11), (17, 11), (18, 12), (18, 14), (16, 16), (12, 16),
            (11, 15), (12, 13)], "l")
     box(14, 12, 16, 12, "L")
-    box(10, 14, 11, 14, "b")
+    box(8, 14, 10, 14, "b")
     eye(c, ox + 10, oy + 9, eyes)
     eye(c, ox + 16, oy + 9, eyes, small=True)
     box(18, 12, 18, 12, "p")
@@ -408,6 +429,8 @@ def sleeping(phase):
     rect(c, ox + 8, oy + 4, ox + 9, oy + 5, "d", face)
     rect(c, ox + 12, oy + 5, ox + 13, oy + 6, "d", face)
     paint(c, oval(ox + 7, oy + 9, ox + 14, oy + 12), "l", face)
+    rect(c, ox + 3, oy + 10, ox + 5, oy + 10, "b", face)
+    rect(c, ox + 15, oy + 10, ox + 17, oy + 10, "b", face)
     eye(c, ox + 4, oy + 7, "closed")
     eye(c, ox + 13, oy + 7, "closed")
     rect(c, ox + 10, oy + 10, ox + 11, oy + 10, "p", face)
@@ -632,7 +655,7 @@ def export_pack(groups):
     manifest_path = PACK / "pet.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest.update(id="orange-cat", canvas={"width": W, "height": H},
-                    description="大头卷尾的暖橘猫：会散步、团睡、舔毛、伸懒腰、张望和打哈欠。")
+                    description="戴青色铃铛项圈的卷尾橘猫：会散步、团睡、舔毛、伸懒腰、张望和打哈欠。")
     manifest.setdefault("rendering", {}).update(proceduralMotion=False, squashStretch=False)
     animations = manifest.setdefault("animations", {})
     for name, (fps, loop, sequence) in TIMING.items():
@@ -647,7 +670,7 @@ def export_pack(groups):
         {"animation": "groom", "weight": 2, "cooldown": 28},
         {"animation": "stretch", "weight": 1, "cooldown": 35},
         {"animation": "look", "weight": 2, "cooldown": 20},
-        {"animation": "yawn", "weight": 1, "cooldown": 40},
+        {"animation": "yawn", "weight": 1, "cooldown": 40, "beforeSleep": True},
     ]
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

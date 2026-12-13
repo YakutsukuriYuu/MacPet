@@ -39,6 +39,7 @@ final class PetBrain: PetViewDelegate {
     private var gamePlayback: IdleActionPlayback?
 
     private var timer: Timer?
+    private var workspaceObservers: [NSObjectProtocol] = []
     private var now: TimeInterval = 0
     private var lastTick: TimeInterval = 0
 
@@ -195,10 +196,22 @@ final class PetBrain: PetViewDelegate {
             display: false
         )
         renderFrame(force: true)
+
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification,
+                     NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.didWakeNotification] {
+            workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.restorePresentation()
+            })
+        }
     }
 
     deinit {
         timer?.invalidate()
+        for observer in workspaceObservers {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
     }
 
     func start() {
@@ -208,7 +221,7 @@ final class PetBrain: PetViewDelegate {
             effects.setVisible(false)
             groundShadow.hide()
         } else {
-            window.orderFrontRegardless()
+            window.present()
             effects.setVisible(true)
         }
 
@@ -255,6 +268,15 @@ final class PetBrain: PetViewDelegate {
         )
         updateEffects()
         renderFrame()
+        if !window.isVisible {
+            restorePresentation()
+        }
+    }
+
+    private func restorePresentation() {
+        guard !isHidden, !NSApp.isHidden else { return }
+        renderFrame(force: true)
+        window.present()
     }
 
     private func updateSquash(dt: TimeInterval) {
@@ -279,7 +301,9 @@ final class PetBrain: PetViewDelegate {
 
         switch activity {
         case .idle:
-            if let sleepAfter = behavior.sleepAfter, now - lastInteraction > sleepAfter {
+            let sleepAt = behavior.sleepAfter.map { lastInteraction + $0 }
+            if let sleepAt, now >= sleepAt,
+               (idleActionScheduler.playback?.endsAt ?? now) <= now {
                 sleep()
                 break
             }
@@ -291,7 +315,8 @@ final class PetBrain: PetViewDelegate {
                 at: now,
                 actions: idleActions,
                 interval: behavior.idleActionEvery,
-                canStart: canStart
+                canStart: canStart,
+                sleepAt: sleepAt
             ) != nil {
                 break
             }
@@ -299,7 +324,7 @@ final class PetBrain: PetViewDelegate {
                 nextIdleDecision = now + random(in: behavior.idleDelay)
                 blinkAt = now + random(in: behavior.blinkEvery)
             }
-            if now >= nextIdleDecision {
+            if now >= nextIdleDecision, now >= blinkUntil {
                 decideNextActivity()
                 break
             }
@@ -380,45 +405,37 @@ final class PetBrain: PetViewDelegate {
     }
 
     private func decideNextActivity() {
-        if Double.random(in: 0..<1) < 0.55 {
-            startWalking()
-        } else {
+        let duration = random(in: behavior.walkDuration)
+        let bounds = activityBounds
+        let reserve = behavior.idleActionsEnabled ? idleActions.first(where: \.beforeSleep)?.duration ?? 0 : 0
+        guard Double.random(in: 0..<1) < 0.55,
+              now + duration + reserve < lastInteraction + (behavior.sleepAfter ?? .infinity),
+              let direction = Self.walkHeading(
+                left: origin.x - bounds.minX, right: bounds.maxX - windowWidth - origin.x,
+                distance: behavior.walkSpeed * CGFloat(duration), preferRight: Bool.random()
+              ) else {
             nextIdleDecision = now + random(in: behavior.idleDelay)
+            return
         }
+        activity = .walking
+        facing = direction
+        walkDirection = facing == .right ? 1 : -1
+        walkUntil = now + duration
     }
 
-    private func startWalking() {
-        activity = .walking
-        let bounds = activityBounds
-        if origin.x <= bounds.minX + 4 {
-            facing = .right
-        } else if origin.x >= bounds.maxX - windowWidth - 4 {
-            facing = .left
-        } else {
-            facing = Bool.random() ? .left : .right
-        }
-        walkDirection = facing == .right ? 1 : -1
-        walkUntil = now + random(in: behavior.walkDuration)
+    static func walkHeading(left: CGFloat, right: CGFloat, distance: CGFloat, preferRight: Bool) -> Facing? {
+        // Avoid flickering between headings when there is barely room for a step.
+        guard max(left, right) >= min(distance, 12) else { return nil }
+        if min(left, right) >= distance { return preferRight ? .right : .left }
+        return right > left ? .right : .left
     }
 
     private func walk(dt: TimeInterval) {
-        let speed = behavior.walkSpeed
-        var x = origin.x + walkDirection * speed * CGFloat(dt)
         let bounds = activityBounds
-
-        if x <= bounds.minX {
-            x = bounds.minX
-            walkDirection = 1
-            facing = .right
-        } else if x >= max(bounds.minX, bounds.maxX - windowWidth) {
-            x = max(bounds.minX, bounds.maxX - windowWidth)
-            walkDirection = -1
-            facing = .left
-        }
-
-        origin.x = x
-
-        if now >= walkUntil {
+        let limit = max(bounds.minX, bounds.maxX - windowWidth)
+        let x = origin.x + walkDirection * behavior.walkSpeed * CGFloat(dt)
+        origin.x = min(max(x, bounds.minX), limit)
+        if now >= walkUntil || x <= bounds.minX || x >= limit {
             beginIdle(extraDelay: 0.5)
         }
     }
@@ -921,14 +938,15 @@ final class PetBrain: PetViewDelegate {
     }
 
     func showPet() {
-        guard isHidden else { return }
-        isHidden = false
-        lastInteraction = now
-        cancelIdleAction()
-        nextIdleDecision = now + 2.0
+        if isHidden {
+            isHidden = false
+            lastInteraction = now
+            cancelIdleAction()
+            nextIdleDecision = now + 2.0
+        }
         clampToScreen()
         applyWindowPosition()
-        window.orderFrontRegardless()
+        restorePresentation()
         effects.setVisible(true)
         Prefs.visible = true
     }
@@ -1170,9 +1188,13 @@ final class PetBrain: PetViewDelegate {
         lastInteraction = now
         cancelIdleAction()
         isMousePressed = true
-        defer { isMousePressed = false }
-        let point = view.convert(event.locationInWindow, from: nil)
-        menu.popUp(positioning: nil, at: point, in: view)
+        defer {
+            isMousePressed = false
+            restorePresentation()
+        }
+        renderFrame(force: true)
+        window.displayIfNeeded()
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
     }
 
     private func releaseVelocity(at timestamp: TimeInterval) -> CGVector {

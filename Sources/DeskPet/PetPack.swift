@@ -50,6 +50,7 @@ struct PetManifest: Codable {
         let animation: String
         let weight: Double?
         let cooldown: Double?
+        let beforeSleep: Bool?
     }
 
     struct AnimationSpec: Codable {
@@ -314,7 +315,8 @@ struct PetPack {
                 animation: spec.animation,
                 weight: weight,
                 cooldown: cooldown,
-                duration: Double(animation.frames.count) / animation.fps
+                duration: Double(animation.frames.count) / animation.fps,
+                beforeSleep: spec.beforeSleep ?? false
             )
         }
     }

@@ -24,6 +24,14 @@ final class PetWindow: NSPanel {
         isReleasedWhenClosed = false
     }
 
+    func present() {
+        alphaValue = 1
+        ignoresMouseEvents = false
+        contentView?.needsDisplay = true
+        orderFrontRegardless()
+        displayIfNeeded()
+    }
+
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }

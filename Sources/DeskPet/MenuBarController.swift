@@ -1,9 +1,11 @@
 import AppKit
+import Sparkle
 
 final class MenuBarController: NSObject, NSMenuDelegate {
     private let brain: PetBrain
     private let statusItem: NSStatusItem
     private let statusMenu = NSMenu()
+    private var updates: SPUStandardUpdaterController?
 
     var pets: [PetSummary] = []
     var onSelectPet: ((String) -> Void)?
@@ -32,6 +34,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             button.toolTip = "MacPet"
         }
 
+        // Command-line previews and tests have no installed bundle to replace.
+        if Bundle.main.bundleURL.pathExtension == "app", snapshotPath == nil,
+           Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
+            updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        }
         statusMenu.delegate = self
         statusItem.menu = statusMenu
         rebuildStatusMenu()
@@ -61,6 +68,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         statusMenu.addItem(sizeMenuItem())
         statusMenu.addItem(item(title: "回到屏幕中央", action: #selector(recenter)))
         statusMenu.addItem(item(title: "设置…", action: #selector(openSettings), key: ","))
+        if let updates {
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            let check = NSMenuItem(title: "检查更新…（当前 \(version)）", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+            check.target = updates
+            statusMenu.addItem(check)
+            let automatic = item(title: "自动检查并安装更新", action: #selector(toggleUpdates))
+            automatic.state = updates.updater.automaticallyChecksForUpdates && updates.updater.automaticallyDownloadsUpdates ? .on : .off
+            statusMenu.addItem(automatic)
+        }
         statusMenu.addItem(.separator())
         statusMenu.addItem(item(title: "退出桌宠", action: #selector(quit), key: "q"))
     }
@@ -183,6 +199,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     // MARK: - Actions
+
+    @objc private func toggleUpdates() {
+        guard let updater = updates?.updater else { return }
+        let enabled = !(updater.automaticallyChecksForUpdates && updater.automaticallyDownloadsUpdates)
+        updater.automaticallyChecksForUpdates = enabled
+        updater.automaticallyDownloadsUpdates = enabled
+    }
 
     @objc private func openShop() { onOpenShop?() }
 

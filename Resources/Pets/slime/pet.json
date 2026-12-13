@@ -3,7 +3,7 @@
   "id": "slime",
   "name": "史莱姆",
   "author": "DeskPet",
-  "description": "第二个示例角色：24×28 的小史莱姆，用来验证角色包与橘猫完全无关。",
+  "description": "头顶嫩芽的薄荷色史莱姆，会摇摆、鼓气和趴着打盹。",
   "canvas": {
     "width": 24,
     "height": 28

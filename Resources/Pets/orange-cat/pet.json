@@ -3,7 +3,7 @@
   "id": "orange-cat",
   "name": "像素橘猫",
   "author": "DeskPet",
-  "description": "大头卷尾的暖橘猫：会散步、团睡、舔毛、伸懒腰、张望和打哈欠。",
+  "description": "戴青色铃铛项圈的卷尾橘猫：会散步、团睡、舔毛、伸懒腰、张望和打哈欠。",
   "canvas": {
     "width": 32,
     "height": 36
@@ -378,7 +378,8 @@
     {
       "animation": "yawn",
       "weight": 1,
-      "cooldown": 40
+      "cooldown": 40,
+      "beforeSleep": true
     }
   ],
   "games": {

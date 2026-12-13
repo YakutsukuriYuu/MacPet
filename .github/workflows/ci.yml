@@ -33,10 +33,14 @@ jobs:
         run: |
           set -euo pipefail
           BIN="$(swift build -c release --show-bin-path)/DeskPet"
-          DESKPET_BINARY="$BIN" VERSION=0.0.0 BUILD_NUMBER="$GITHUB_RUN_NUMBER" ./build.sh
+          DESKPET_BINARY="$BIN" VERSION=0.0.0 ./build.sh
+
+          build/MacPet.app/Contents/MacOS/DeskPet --validate-pet Resources/Pets/orange-cat
+          codesign --verify --deep --strict build/MacPet.app
+          ditto -c -k --sequesterRsrc --keepParent build/MacPet.app build/MacPet.zip
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v5
         with:
           name: MacPet-app
-          path: build/MacPet.app
+          path: build/MacPet.zip

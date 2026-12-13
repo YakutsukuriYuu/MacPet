@@ -13,16 +13,16 @@ import zlib
 
 W, H = 24, 28
 TRANS = (0, 0, 0, 0)
-OUTLINE = (38, 77, 49, 255)
-LIT_EDGE = (68, 122, 58, 255)
-DEEP = (54, 125, 65, 255)
-SHADOW = (77, 159, 70, 255)
-MID = (110, 188, 82, 255)
-FILL = (141, 213, 105, 255)
-LIGHT = (184, 237, 140, 255)
-GLEAM = (233, 255, 194, 255)
-CHEEK = (169, 226, 119, 255)
-EYE = (28, 58, 43, 255)
+OUTLINE = (18, 68, 49, 255)
+LIT_EDGE = (37, 130, 78, 255)
+DEEP = (32, 135, 107, 255)
+SHADOW = (56, 185, 139, 255)
+MID = (95, 218, 155, 255)
+FILL = (144, 239, 169, 255)
+LIGHT = (201, 255, 194, 255)
+GLEAM = (250, 255, 243, 255)
+CHEEK = (255, 148, 149, 255)
+EYE = (24, 39, 34, 255)
 WHITE = (248, 255, 225, 255)
 
 # A rounded crown opens into a broad skirt, then a flat contact patch.
@@ -172,12 +172,25 @@ def draw_slime(height=19, radius=10.2, lean=0.0, bow=0.0,
                 color = MID
         pixels[y][x] = color
 
+    # Fold the leaves sideways when the body stretches up to the canvas edge.
+    leaves = (".ooo.......", "owllo..ooo.", "ollllolwllo", ".ossoolllo.", "...oooooo..", ".....o.....")
+    if top < len(leaves):
+        leaves = (".ooo...ooo.", "owlloollllo", ".ossolosso.", "...ooooo...")
+    colors = {"o": OUTLINE, "l": (179, 229, 36, 255), "s": (95, 164, 31, 255), "w": WHITE}
+    root = round(rows[top][1]) - 1
+    for dy, row in enumerate(leaves):
+        y = top + 1 - len(leaves) + dy
+        shift = round(lean * (top - y) / len(leaves))
+        for dx, ink in enumerate(row):
+            if ink != ".":
+                pixels[y][root + dx - 5 + shift] = colors[ink]
+
     # Features attach to row centers, so eyes, cheeks and mouth all inherit
     # horizontal shear, belly lag and the vertical squash of each pose.
     face_y = int(math.floor(top + (height - 1) * 0.43 + 0.5))
     # Do not magnify one-pixel features: forward rasterization would open gaps.
     face_scale = min(1.0, max(0.68, rows[face_y][2] / 9.05))
-    vertical_scale = min(1.15, max(0.62, height / 19))
+    vertical_scale = min(1.0, max(0.62, height / 19))
 
     def face_pixel(local_x, local_y, color):
         y = face_y + int(math.floor(local_y * vertical_scale + 0.5))
@@ -207,8 +220,11 @@ def draw_slime(height=19, radius=10.2, lean=0.0, bow=0.0,
             face_pixel(start + 2, 1, EYE)
 
     for xx in (-5.5, -4.5, 4.5, 5.5):
-        face_pixel(xx, 3, CHEEK)
-    if mouth == "neutral":
+        face_pixel(xx, 4 if eye == "wide" else 3, CHEEK)
+    if mouth == "neutral" and eye == "open":
+        for xx, yy in ((-2, 3), (-1, 4), (0, 4), (1, 3)):
+            face_pixel(xx, yy, EYE)
+    elif mouth == "neutral":
         for xx in (-1, 0):
             face_pixel(xx, 4, EYE)
     elif mouth == "smile":
@@ -359,12 +375,11 @@ def main():
 
     # Keep legacy frame filenames for packs or collaborators that still use them.
     manifest = {
-        "games": games,
         "formatVersion": 1,
         "id": "slime",
         "name": "史莱姆",
         "author": "DeskPet",
-        "description": "第二个示例角色：24×28 的小史莱姆，用来验证角色包与橘猫完全无关。",
+        "description": "头顶嫩芽的薄荷色史莱姆，会摇摆、鼓气和趴着打盹。",
         "canvas": {"width": W, "height": H},
         "rendering": {
             "defaultScale": 5,
@@ -430,6 +445,7 @@ def main():
             },
         },
     }
+    manifest["games"] = games
     with open(os.path.join(pack_dir, "pet.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
         f.write("\n")

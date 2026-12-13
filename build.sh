@@ -6,8 +6,8 @@ CONFIGURATION="${1:-release}"
 APP_NAME="MacPet"
 BUNDLE="build/${APP_NAME}.app"
 EXECUTABLE="DeskPet"
-VERSION="${VERSION:-0.7.0}"
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
+VERSION="${VERSION:-0.8.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-$VERSION}"
 
 if [[ -n "${DESKPET_BINARY:-}" ]]; then
     BIN="$DESKPET_BINARY"
@@ -26,8 +26,15 @@ if [[ ! -x "$BIN" ]]; then
     exit 1
 fi
 
+# SwiftPM's artifact directory depends on the checkout folder name.
+SPARKLE=(.build/artifacts/*/Sparkle)
+FRAMEWORK="${SPARKLE[0]}/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+[[ -d "$FRAMEWORK" ]] || { echo "Missing Sparkle. Run swift build first." >&2; exit 1; }
 rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
+mkdir -p "$BUNDLE/Contents/Frameworks"
+ditto "$FRAMEWORK" "$BUNDLE/Contents/Frameworks/Sparkle.framework"
+cp "${SPARKLE[0]}/LICENSE" "$BUNDLE/Contents/Resources/Sparkle-LICENSE.txt"
 cp "$BIN" "$BUNDLE/Contents/MacOS/${EXECUTABLE}"
 rm -rf "$BUNDLE/Contents/Resources/Pets"
 cp -R Resources/Pets "$BUNDLE/Contents/Resources/Pets"
@@ -58,6 +65,18 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
     <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/YakutsukuriYuu/MacPet/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>lzcL0JcSaNYvXFFxlsJV07x+AfaB23uV5PQpdmcFG8g=</string>
+    <key>SURequireSignedFeed</key>
+    <true/>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUAutomaticallyUpdate</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>
@@ -66,8 +85,8 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --deep --sign - "$BUNDLE" >/dev/null 2>&1 || true
-codesign --verify --deep --strict "$BUNDLE" >/dev/null 2>&1 || true
+codesign --force --sign - "$BUNDLE"
+codesign --verify --deep --strict "$BUNDLE"
 
 echo "==> Built $BUNDLE (version ${VERSION}, build ${BUILD_NUMBER})"
 echo "    open \"$BUNDLE\""

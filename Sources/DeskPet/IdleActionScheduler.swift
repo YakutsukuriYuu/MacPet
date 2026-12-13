@@ -5,6 +5,7 @@ struct IdleAction: Equatable {
     let weight: Double
     let cooldown: TimeInterval
     let duration: TimeInterval
+    var beforeSleep = false
 }
 
 struct IdleActionPlayback: Equatable {
@@ -55,6 +56,7 @@ struct IdleActionScheduler {
         actions: [IdleAction],
         interval: ClosedRange<Double>,
         canStart: Bool,
+        sleepAt: TimeInterval? = nil,
         selectionUnit: Double = Double.random(in: 0..<1),
         delayUnit: Double = Double.random(in: 0..<1)
     ) -> IdleActionPlayback? {
@@ -63,11 +65,21 @@ struct IdleActionScheduler {
             cancel(at: now, interval: interval, delayUnit: delayUnit)
             return nil
         }
-        guard canStart, now >= nextActionAt else { return nil }
+        guard canStart else { return nil }
+        let remaining = (sleepAt ?? .infinity) - now
+        let bedtime = actions.first { $0.beforeSleep && $0.duration.isFinite && $0.duration > 0 }
+        let reserved = bedtime?.duration ?? 0
+        if let bedtime, remaining > 0, remaining <= reserved,
+           now >= cooldowns[bedtime.animation, default: 0] {
+            return start(bedtime, at: now)
+        }
+        guard now >= nextActionAt else { return nil }
 
         var candidates = actions.filter {
             $0.weight.isFinite && $0.weight > 0
                 && $0.duration.isFinite && $0.duration > 0
+                && (sleepAt == nil || !$0.beforeSleep)
+                && $0.duration + reserved <= remaining
                 && now >= cooldowns[$0.animation, default: 0]
         }
         if candidates.count > 1, let lastAnimation {

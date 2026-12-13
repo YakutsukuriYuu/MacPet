@@ -8,7 +8,7 @@
 | --- | --- |
 | ![橘猫动画帧对照](docs/images/cat.png) | ![史莱姆动画帧对照](docs/images/slime.png) |
 
-橘猫以完整帧表现全身步态、团卧呼吸，并提供梳毛 `groom`、伸展 `stretch`、张望 `look`、哈欠 `yawn`；史莱姆提供摇摆 `sway` 和鼓起 `puff`。两包都设 `rendering.proceduralMotion: false`，避免整窗起伏与逐帧身体动作叠加。它们的画布、动作和行为参数各自配置，使用同一份引擎。
+戴青色铃铛项圈的橘猫以完整帧表现全身步态、团卧呼吸，并提供梳毛 `groom`、伸展 `stretch`、张望 `look`、哈欠 `yawn`。开启自动睡眠和日常小动作时，橘猫会在睡前打哈欠。薄荷色史莱姆头顶的嫩芽会随身体倾斜，提供摇摆 `sway` 和鼓起 `puff`。两包都设 `rendering.proceduralMotion: false`，避免整窗起伏与逐帧身体动作叠加。它们的画布、动作和行为参数各自配置，使用同一份引擎。
 
 [![Build](https://github.com/YakutsukuriYuu/MacPet/actions/workflows/ci.yml/badge.svg)](https://github.com/YakutsukuriYuu/MacPet/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/YakutsukuriYuu/MacPet?display_name=release)](https://github.com/YakutsukuriYuu/MacPet/releases/latest)
@@ -30,6 +30,16 @@ xattr -dr com.apple.quarantine /Applications/MacPet.app
 ```
 
 ---
+
+## 检查更新
+
+将 MacPet 拖入“应用程序”后再启动。菜单栏提供“检查更新…”和“自动检查并安装更新”。默认每天检查一次 GitHub 最新正式 Release 的 `appcast.xml`，由 [Sparkle](https://sparkle-project.org/) 验证清单和 ZIP 的 Ed25519 签名。自动更新在后台下载，通常会在退出时安装，也可以按提示立即重启安装。关闭自动更新后仍可手动检查。v0.7.0 及更早的发布版需要手动安装首个支持更新的版本。
+
+### 维护者发布
+
+- 首次发布前将与 `build.sh` 中 `SUPublicEDKey` 配对的 Sparkle 私钥配置为仓库 Actions Secret `SPARKLE_PRIVATE_KEY`。私钥应保存在钥匙串并另做安全备份，切勿提交到仓库。更换公钥需要先用旧密钥签发过渡版本。
+- 通过 Release 工作流输入递增的 `X.Y.Z`，或推送对应的 `vX.Y.Z` 标签。工作流用该版本号设置应用版本和构建版本，生成通用 ZIP、DMG、校验和与签名清单。普通分支推送不触发更新。
+- 发布后核对 [最新更新清单](https://github.com/YakutsukuriYuu/MacPet/releases/latest/download/appcast.xml) 和 ZIP 均可下载。正式版必须携带清单，否则客户端无法检查更新。Sparkle 更新签名与 Apple Developer ID 签名、公证彼此独立。
 
 ## 从源码运行
 
